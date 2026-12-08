@@ -1,0 +1,260 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Manrope", ui-sans-serif, system-ui, sans-serif;
+
+  /* Adult-cute palette: soft pink neutrals + deep rose accent */
+  --color-canvas: #fdf2f5;
+  --color-surface: #ffffff;
+  --color-ink: #432b35;
+  --color-ink-soft: #8a6b7a;
+  --color-ink-faint: #b99aa8;
+  --color-line: #f2e2e8;
+  --color-line-strong: #eec7d4;
+
+  --color-accent: #d6336c;
+  --color-accent-strong: #b02a5b;
+  --color-accent-soft: #fdf0f5;
+
+  /* Bear mascot */
+  --color-bear: #9b6a47;
+  --color-bear-dark: #3e2a1e;
+  --color-bear-light: #efd9bd;
+  --color-blush: #f3b9c8;
+
+  /* Elevation: quiet, layered shadows */
+  --shadow-card: 0 1px 2px rgb(67 43 53 / 0.05), 0 1px 3px rgb(67 43 53 / 0.07);
+  --shadow-card-hover: 0 4px 12px -2px rgb(67 43 53 / 0.12), 0 2px 4px rgb(67 43 53 / 0.05);
+
+  /* Motion: ambient character loops + subtle entrances */
+  --animate-bob: bob 3.4s ease-in-out infinite alternate;
+  --animate-blink: blink 4.6s ease-in-out infinite;
+  --animate-tick: tick 0.18s ease-out;
+  --animate-rise-in: rise-in 0.4s cubic-bezier(0.23, 1, 0.32, 1) backwards;
+
+  /* Bear exercise demo (per-exercise movement loops) */
+  --animate-bd-squat: bd-squat 1.6s ease-in-out infinite alternate;
+  --animate-bd-jump: bd-jump 1.5s ease-in-out infinite;
+  --animate-bd-bob: bd-bob 1.4s ease-in-out infinite alternate;
+  --animate-bd-lunge: bd-lunge 1.6s ease-in-out infinite alternate;
+  --animate-bd-hop: bd-hop 1.1s ease-in-out infinite;
+  --animate-bd-hold: bd-hold 0.22s ease-in-out infinite alternate;
+  --animate-bd-situp: bd-situp 1.6s ease-in-out infinite alternate;
+  --animate-bd-arm-raise: bd-arm-raise 1.1s ease-in-out infinite alternate;
+  --animate-bd-arm-raise-r: bd-arm-raise-r 1.1s ease-in-out infinite alternate;
+  --animate-bd-arm-swing: bd-arm-swing 0.5s ease-in-out infinite alternate;
+  --animate-bd-arm-swing-r: bd-arm-swing-r 0.5s ease-in-out infinite alternate;
+  --animate-bd-leg-lift: bd-leg-lift 1.6s ease-in-out infinite alternate;
+  --animate-bd-leg-lift-r: bd-leg-lift-r 1.6s ease-in-out infinite alternate;
+  --animate-bd-leg-fast: bd-leg-lift-fast 0.5s ease-in-out infinite alternate;
+  --animate-bd-leg-fast-r: bd-leg-lift-fast-r 0.5s ease-in-out infinite alternate;
+
+  @keyframes bob {
+    from {
+      transform: translateY(0);
+    }
+    to {
+      transform: translateY(-6px);
+    }
+  }
+
+  @keyframes blink {
+    0%,
+    93%,
+    100% {
+      transform: scaleY(1);
+    }
+    95%,
+    97% {
+      transform: scaleY(0.1);
+    }
+  }
+
+  @keyframes tick {
+    from {
+      transform: scale(1.18);
+    }
+    to {
+      transform: scale(1);
+    }
+  }
+
+  @keyframes bd-squat {
+    from {
+      transform: translateY(0) scaleY(1);
+    }
+    to {
+      transform: translateY(12px) scaleY(0.82);
+    }
+  }
+
+  @keyframes bd-jump {
+    0% {
+      transform: translateY(0) scaleY(1);
+    }
+    15% {
+      transform: translateY(2px) scaleY(0.9);
+    }
+    45% {
+      transform: translateY(-26px) scaleY(1.05);
+    }
+    75% {
+      transform: translateY(0) scaleY(1);
+    }
+    85% {
+      transform: translateY(3px) scaleY(0.88);
+    }
+    100% {
+      transform: translateY(0) scaleY(1);
+    }
+  }
+
+  @keyframes bd-bob {
+    from {
+      transform: translateY(0);
+    }
+    to {
+      transform: translateY(10px);
+    }
+  }
+
+  @keyframes bd-lunge {
+    from {
+      transform: translateY(0);
+    }
+    to {
+      transform: translateY(10px) rotate(4deg);
+    }
+  }
+
+  @keyframes bd-hop {
+    0%,
+    100% {
+      transform: translateY(0);
+    }
+    50% {
+      transform: translateY(-7px);
+    }
+  }
+
+  @keyframes bd-hold {
+    from {
+      transform: translateX(-1.5px);
+    }
+    to {
+      transform: translateX(1.5px);
+    }
+  }
+
+  @keyframes bd-situp {
+    from {
+      transform: scaleY(1);
+    }
+    to {
+      transform: scaleY(0.72) translateY(8px);
+    }
+  }
+
+  @keyframes bd-arm-raise {
+    from {
+      transform: rotate(10deg);
+    }
+    to {
+      transform: rotate(-160deg);
+    }
+  }
+
+  @keyframes bd-arm-raise-r {
+    from {
+      transform: rotate(-10deg);
+    }
+    to {
+      transform: rotate(160deg);
+    }
+  }
+
+  @keyframes bd-arm-swing {
+    from {
+      transform: rotate(24deg);
+    }
+    to {
+      transform: rotate(-28deg);
+    }
+  }
+
+  @keyframes bd-arm-swing-r {
+    from {
+      transform: rotate(-24deg);
+    }
+    to {
+      transform: rotate(28deg);
+    }
+  }
+
+  @keyframes bd-leg-lift {
+    from {
+      transform: rotate(0deg);
+    }
+    to {
+      transform: rotate(-52deg);
+    }
+  }
+
+  @keyframes bd-leg-lift-r {
+    from {
+      transform: rotate(0deg);
+    }
+    to {
+      transform: rotate(52deg);
+    }
+  }
+
+  @keyframes bd-leg-lift-fast {
+    from {
+      transform: rotate(0deg);
+    }
+    to {
+      transform: rotate(-58deg);
+    }
+  }
+
+  @keyframes bd-leg-lift-fast-r {
+    from {
+      transform: rotate(0deg);
+    }
+    to {
+      transform: rotate(58deg);
+    }
+  }
+
+  @keyframes rise-in {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+}
+
+@layer base {
+  body {
+    @apply bg-canvas font-sans text-ink antialiased;
+  }
+
+  ::selection {
+    background-color: #fbcfe8;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

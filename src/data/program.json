@@ -1,0 +1,246 @@
+{
+  "cycle": [
+    { "type": "workout", "exercises": ["Jumping jacks", "Squats", "Push-ups", "Lunges", "Glute bridges", "Sit-ups", "Plank"] },
+    { "type": "workout", "exercises": ["High knees", "Burpees", "Jumping jacks", "Mountain climbers", "Squat jumps", "Plank", "Sit-ups"] },
+    { "type": "workout", "exercises": ["Squats", "Lunges", "Glute bridges", "Wall sit", "Squat jumps", "High knees", "Plank"] },
+    { "type": "workout", "exercises": ["Push-ups", "Sit-ups", "Plank", "Mountain climbers", "Jumping jacks", "Burpees", "Glute bridges"] },
+    { "type": "workout", "exercises": ["Burpees", "Squat jumps", "Mountain climbers", "High knees", "Jumping jacks", "Push-ups", "Wall sit"] },
+    { "type": "workout", "exercises": ["Sit-ups", "Plank", "Glute bridges", "Mountain climbers", "Lunges", "Wall sit", "Push-ups"] },
+    { "type": "rest" }
+  ],
+  "timedExercises": ["Plank", "Wall sit"],
+  "repTable": [
+    {
+      "week": 1,
+      "reps": {
+        "Jumping jacks": 50,
+        "Squats": 35,
+        "Push-ups": 30,
+        "Lunges": 30,
+        "Glute bridges": 30,
+        "Sit-ups": 25,
+        "Plank": 50,
+        "Wall sit": 50,
+        "High knees": 100,
+        "Burpees": 15,
+        "Mountain climbers": 60,
+        "Squat jumps": 20
+      }
+    },
+    {
+      "week": 2,
+      "reps": {
+        "Jumping jacks": 60,
+        "Squats": 42,
+        "Push-ups": 36,
+        "Lunges": 36,
+        "Glute bridges": 36,
+        "Sit-ups": 30,
+        "Plank": 60,
+        "Wall sit": 60,
+        "High knees": 120,
+        "Burpees": 18,
+        "Mountain climbers": 72,
+        "Squat jumps": 24
+      }
+    },
+    {
+      "week": 3,
+      "reps": {
+        "Jumping jacks": 75,
+        "Squats": 50,
+        "Push-ups": 44,
+        "Lunges": 44,
+        "Glute bridges": 44,
+        "Sit-ups": 36,
+        "Plank": 70,
+        "Wall sit": 70,
+        "High knees": 145,
+        "Burpees": 22,
+        "Mountain climbers": 88,
+        "Squat jumps": 30
+      }
+    },
+    {
+      "week": 4,
+      "reps": {
+        "Jumping jacks": 90,
+        "Squats": 60,
+        "Push-ups": 52,
+        "Lunges": 52,
+        "Glute bridges": 52,
+        "Sit-ups": 44,
+        "Plank": 85,
+        "Wall sit": 85,
+        "High knees": 170,
+        "Burpees": 26,
+        "Mountain climbers": 105,
+        "Squat jumps": 36
+      }
+    },
+    {
+      "week": 5,
+      "reps": {
+        "Jumping jacks": 100,
+        "Squats": 65,
+        "Push-ups": 56,
+        "Lunges": 56,
+        "Glute bridges": 56,
+        "Sit-ups": 48,
+        "Plank": 90,
+        "Wall sit": 90,
+        "High knees": 180,
+        "Burpees": 28,
+        "Mountain climbers": 112,
+        "Squat jumps": 38
+      }
+    },
+    {
+      "week": 6,
+      "reps": {
+        "Jumping jacks": 110,
+        "Squats": 70,
+        "Push-ups": 60,
+        "Lunges": 60,
+        "Glute bridges": 60,
+        "Sit-ups": 52,
+        "Plank": 95,
+        "Wall sit": 95,
+        "High knees": 190,
+        "Burpees": 30,
+        "Mountain climbers": 120,
+        "Squat jumps": 40
+      }
+    },
+    {
+      "week": 7,
+      "reps": {
+        "Jumping jacks": 120,
+        "Squats": 75,
+        "Push-ups": 65,
+        "Lunges": 65,
+        "Glute bridges": 65,
+        "Sit-ups": 56,
+        "Plank": 100,
+        "Wall sit": 100,
+        "High knees": 200,
+        "Burpees": 32,
+        "Mountain climbers": 128,
+        "Squat jumps": 44
+      }
+    },
+    {
+      "week": 8,
+      "reps": {
+        "Jumping jacks": 130,
+        "Squats": 80,
+        "Push-ups": 70,
+        "Lunges": 70,
+        "Glute bridges": 70,
+        "Sit-ups": 60,
+        "Plank": 110,
+        "Wall sit": 110,
+        "High knees": 215,
+        "Burpees": 35,
+        "Mountain climbers": 136,
+        "Squat jumps": 48
+      }
+    },
+    {
+      "week": 9,
+      "reps": {
+        "Jumping jacks": 140,
+        "Squats": 85,
+        "Push-ups": 75,
+        "Lunges": 75,
+        "Glute bridges": 75,
+        "Sit-ups": 64,
+        "Plank": 115,
+        "Wall sit": 115,
+        "High knees": 230,
+        "Burpees": 38,
+        "Mountain climbers": 144,
+        "Squat jumps": 52
+      }
+    },
+    {
+      "week": 10,
+      "reps": {
+        "Jumping jacks": 150,
+        "Squats": 90,
+        "Push-ups": 80,
+        "Lunges": 80,
+        "Glute bridges": 80,
+        "Sit-ups": 68,
+        "Plank": 120,
+        "Wall sit": 120,
+        "High knees": 245,
+        "Burpees": 40,
+        "Mountain climbers": 152,
+        "Squat jumps": 55
+      }
+    },
+    {
+      "week": 11,
+      "reps": {
+        "Jumping jacks": 160,
+        "Squats": 95,
+        "Push-ups": 85,
+        "Lunges": 85,
+        "Glute bridges": 85,
+        "Sit-ups": 72,
+        "Plank": 130,
+        "Wall sit": 130,
+        "High knees": 260,
+        "Burpees": 43,
+        "Mountain climbers": 160,
+        "Squat jumps": 58
+      }
+    },
+    {
+      "week": 12,
+      "reps": {
+        "Jumping jacks": 175,
+        "Squats": 100,
+        "Push-ups": 90,
+        "Lunges": 90,
+        "Glute bridges": 90,
+        "Sit-ups": 78,
+        "Plank": 140,
+        "Wall sit": 140,
+        "High knees": 280,
+        "Burpees": 46,
+        "Mountain climbers": 170,
+        "Squat jumps": 62
+      }
+    }
+  ],
+  "kcalPerUnit": {
+    "Squats": 0.32,
+    "Burpees": 0.7,
+    "Push-ups": 0.4,
+    "Jumping jacks": 0.2,
+    "Lunges": 0.35,
+    "Mountain climbers": 0.15,
+    "Sit-ups": 0.3,
+    "Squat jumps": 0.5,
+    "Glute bridges": 0.2,
+    "High knees": 0.15,
+    "Plank": 0.06,
+    "Wall sit": 0.06
+  },
+  "secondsPerRep": {
+    "Squats": 3,
+    "Push-ups": 3,
+    "Lunges": 3,
+    "Glute bridges": 2.5,
+    "Sit-ups": 2.5,
+    "Squat jumps": 2.5,
+    "Burpees": 5,
+    "Jumping jacks": 1,
+    "High knees": 1,
+    "Mountain climbers": 1,
+    "Plank": 1,
+    "Wall sit": 1
+  }
+}

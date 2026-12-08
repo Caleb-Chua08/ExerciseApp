@@ -1,0 +1,550 @@
+/**
+ * On-device exercise tracking: turns MediaPipe pose landmarks into rep counts
+ * and hold times using joint-angle state machines. Everything runs locally in
+ * the browser — no cloud calls, no API keys.
+ *
+ * Rep counting uses a hysteresis state machine per exercise: the tracked
+ * measurement must pass one threshold and return past the other to count one
+ * rep, with a minimum interval to reject jitter and half reps. Joint exercises
+ * run one machine per body side (a rep counts when any side completes), which
+ * makes alternating moves like high knees count naturally while symmetric
+ * moves like squats still count once per rep.
+ */
+
+export interface PosePoint {
+  x: number
+  y: number
+  visibility: number
+}
+
+// MediaPipe pose landmark indices (33-point model).
+const NOSE = 0
+const LEFT_SHOULDER = 11
+const RIGHT_SHOULDER = 12
+const LEFT_ELBOW = 13
+const RIGHT_ELBOW = 14
+const LEFT_WRIST = 15
+const RIGHT_WRIST = 16
+const LEFT_HIP = 23
+const RIGHT_HIP = 24
+const LEFT_KNEE = 25
+const RIGHT_KNEE = 26
+const LEFT_ANKLE = 27
+const RIGHT_ANKLE = 28
+
+/** Skeleton segments to draw on the camera overlay. */
+export const POSE_CONNECTIONS: readonly [number, number][] = [
+  [LEFT_SHOULDER, RIGHT_SHOULDER],
+  [LEFT_SHOULDER, LEFT_ELBOW],
+  [LEFT_ELBOW, LEFT_WRIST],
+  [RIGHT_SHOULDER, RIGHT_ELBOW],
+  [RIGHT_ELBOW, RIGHT_WRIST],
+  [LEFT_SHOULDER, LEFT_HIP],
+  [RIGHT_SHOULDER, RIGHT_HIP],
+  [LEFT_HIP, RIGHT_HIP],
+  [LEFT_HIP, LEFT_KNEE],
+  [LEFT_KNEE, LEFT_ANKLE],
+  [RIGHT_HIP, RIGHT_KNEE],
+  [RIGHT_KNEE, RIGHT_ANKLE],
+]
+
+/** Joints to highlight on the camera overlay. */
+export const POSE_JOINTS: readonly number[] = [
+  LEFT_SHOULDER, RIGHT_SHOULDER, LEFT_ELBOW, RIGHT_ELBOW, LEFT_WRIST, RIGHT_WRIST,
+  LEFT_HIP, RIGHT_HIP, LEFT_KNEE, RIGHT_KNEE, LEFT_ANKLE, RIGHT_ANKLE,
+]
+
+interface RepConfig {
+  kind: 'reps'
+  /**
+   * 'joint' tracks a joint angle; 'armsUp' tracks hands-overhead (jumping
+   * jacks); 'torsoUpright' tracks standing vs plank/crouch position (burpees).
+   */
+  measure: 'joint' | 'armsUp' | 'torsoUpright'
+  /** Landmark triplets (proximal, vertex, distal) — one per body side. */
+  sides?: [number, number, number][]
+  /**
+   * Optional torso gate for joint measures: reps only count while the torso is
+   * 'upright' (standing) or 'horizontal' (plank) — so similar joint angles in
+   * the wrong body position are ignored.
+   */
+  torsoGate?: 'upright' | 'horizontal'
+  /**
+   * 'opens': the joint opens during the rep (squat, bridge) — rest = large angle.
+   * 'closes': the joint closes during the rep (sit-up, high knees) — rest = small angle.
+   */
+  direction: 'opens' | 'closes'
+  /** Angle (deg) marking the rest/bottom position of the rep. */
+  downThreshold: number
+  /** Angle (deg) marking the completed/top position of the rep. */
+  upThreshold: number
+  minRepIntervalMs: number
+  cues: { atDown: string; atUp: string }
+}
+
+interface TimedConfig {
+  kind: 'timed'
+  pose: 'plank' | 'wallSit'
+  cues: { inPose: string; outPose: string }
+}
+
+export type ExerciseConfig = RepConfig | TimedConfig
+
+const REP_CONFIGS: Record<string, RepConfig> = {
+  Squats: {
+    kind: 'reps',
+    measure: 'joint',
+    direction: 'opens',
+    sides: [
+      [LEFT_HIP, LEFT_KNEE, LEFT_ANKLE],
+      [RIGHT_HIP, RIGHT_KNEE, RIGHT_ANKLE],
+    ],
+    downThreshold: 100,
+    upThreshold: 155,
+    minRepIntervalMs: 700,
+    cues: { atDown: 'Now stand back up', atUp: 'Lower into a squat' },
+  },
+  'Push-ups': {
+    kind: 'reps',
+    measure: 'joint',
+    direction: 'opens',
+    sides: [
+      [LEFT_SHOULDER, LEFT_ELBOW, LEFT_WRIST],
+      [RIGHT_SHOULDER, RIGHT_ELBOW, RIGHT_WRIST],
+    ],
+    downThreshold: 105,
+    upThreshold: 155,
+    minRepIntervalMs: 700,
+    cues: { atDown: 'Now push back up', atUp: 'Lower your chest' },
+  },
+  Lunges: {
+    kind: 'reps',
+    measure: 'joint',
+    direction: 'opens',
+    sides: [
+      [LEFT_HIP, LEFT_KNEE, LEFT_ANKLE],
+      [RIGHT_HIP, RIGHT_KNEE, RIGHT_ANKLE],
+    ],
+    downThreshold: 110,
+    upThreshold: 160,
+    minRepIntervalMs: 700,
+    cues: { atDown: 'Now rise back up', atUp: 'Step down into the lunge' },
+  },
+  'Glute bridges': {
+    kind: 'reps',
+    measure: 'joint',
+    direction: 'opens',
+    sides: [
+      [LEFT_SHOULDER, LEFT_HIP, LEFT_KNEE],
+      [RIGHT_SHOULDER, RIGHT_HIP, RIGHT_KNEE],
+    ],
+    downThreshold: 120,
+    upThreshold: 155,
+    minRepIntervalMs: 700,
+    cues: { atDown: 'Now lift your hips', atUp: 'Lower your hips' },
+  },
+  'Sit-ups': {
+    kind: 'reps',
+    measure: 'joint',
+    direction: 'closes',
+    sides: [
+      [LEFT_SHOULDER, LEFT_HIP, LEFT_KNEE],
+      [RIGHT_SHOULDER, RIGHT_HIP, RIGHT_KNEE],
+    ],
+    downThreshold: 140,
+    upThreshold: 100,
+    minRepIntervalMs: 800,
+    cues: { atDown: 'Now crunch up', atUp: 'Lie back down' },
+  },
+  'High knees': {
+    kind: 'reps',
+    measure: 'joint',
+    direction: 'closes',
+    torsoGate: 'upright',
+    sides: [
+      [LEFT_SHOULDER, LEFT_HIP, LEFT_KNEE],
+      [RIGHT_SHOULDER, RIGHT_HIP, RIGHT_KNEE],
+    ],
+    downThreshold: 150,
+    upThreshold: 120,
+    minRepIntervalMs: 400,
+    cues: { atDown: 'Drive a knee up', atUp: 'Now switch knees' },
+  },
+  'Jumping jacks': {
+    kind: 'reps',
+    measure: 'armsUp',
+    direction: 'opens',
+    downThreshold: 90,
+    upThreshold: 160,
+    minRepIntervalMs: 500,
+    cues: { atDown: 'Jump your arms overhead', atUp: 'Jump back to start' },
+  },
+  Burpees: {
+    kind: 'reps',
+    measure: 'torsoUpright',
+    direction: 'opens',
+    downThreshold: 100,
+    upThreshold: 150,
+    minRepIntervalMs: 1000,
+    cues: { atDown: 'Now jump back to standing', atUp: 'Drop down to a plank' },
+  },
+  'Mountain climbers': {
+    kind: 'reps',
+    measure: 'joint',
+    direction: 'closes',
+    torsoGate: 'horizontal',
+    sides: [
+      [LEFT_SHOULDER, LEFT_HIP, LEFT_KNEE],
+      [RIGHT_SHOULDER, RIGHT_HIP, RIGHT_KNEE],
+    ],
+    downThreshold: 150,
+    upThreshold: 120,
+    minRepIntervalMs: 300,
+    cues: { atDown: 'Drive a knee in', atUp: 'Switch legs' },
+  },
+  'Squat jumps': {
+    kind: 'reps',
+    measure: 'joint',
+    direction: 'opens',
+    sides: [
+      [LEFT_HIP, LEFT_KNEE, LEFT_ANKLE],
+      [RIGHT_HIP, RIGHT_KNEE, RIGHT_ANKLE],
+    ],
+    downThreshold: 100,
+    upThreshold: 155,
+    minRepIntervalMs: 700,
+    cues: { atDown: 'Explode up — jump!', atUp: 'Land soft and sink down' },
+  },
+}
+
+const TIMED_CONFIGS: Record<string, TimedConfig> = {
+  Plank: {
+    kind: 'timed',
+    pose: 'plank',
+    cues: { inPose: 'Hold it — nice form!', outPose: 'Get into a plank — body straight and level' },
+  },
+  'Wall sit': {
+    kind: 'timed',
+    pose: 'wallSit',
+    cues: { inPose: 'Hold — thighs parallel to the floor', outPose: 'Sit against a wall, knees at 90°' },
+  },
+}
+
+export function getExerciseConfig(exercise: string): ExerciseConfig | null {
+  return REP_CONFIGS[exercise] ?? TIMED_CONFIGS[exercise] ?? null
+}
+
+export type TrackPhase = 'up' | 'down' | 'unknown'
+
+export interface TrackerState {
+  phase: TrackPhase
+  /** Per-body-side machine phases (joint exercises). */
+  sidePhases: TrackPhase[]
+  /** Per-body-side smoothed measurements. */
+  smoothed: (number | null)[]
+  lastRepAt: number
+  /** Floating accumulation of hold time for timed exercises. */
+  holdSeconds: number
+  /** Whole seconds already emitted for timed exercises. */
+  holdEmitted: number
+  lastUpdateMs: number | null
+}
+
+export function createTrackerState(): TrackerState {
+  return {
+    phase: 'unknown',
+    sidePhases: [],
+    smoothed: [],
+    lastRepAt: 0,
+    holdSeconds: 0,
+    holdEmitted: 0,
+    lastUpdateMs: null,
+  }
+}
+
+export interface TrackerFrame {
+  /** True exactly once per completed rep. */
+  repCounted: boolean
+  /** Whole seconds accrued this frame (timed exercises only). */
+  secondsDelta: number
+  phase: TrackPhase
+  /** Smoothed measurement in degrees, when measurable. */
+  angle: number | null
+  personVisible: boolean
+  /** Short coaching cue to show on the overlay. */
+  cue: string
+}
+
+const VISIBILITY_MIN = 0.5
+const SMOOTHING = 0.35
+const MAX_FRAME_GAP_MS = 250
+
+/** Angle at vertex b formed by points a-b-c, in degrees. */
+function angleAt(ax: number, ay: number, bx: number, by: number, cx: number, cy: number): number {
+  const v1x = ax - bx
+  const v1y = ay - by
+  const v2x = cx - bx
+  const v2y = cy - by
+  const mag = Math.hypot(v1x, v1y) * Math.hypot(v2x, v2y)
+  if (mag < 1e-6) return 180
+  const cos = Math.min(1, Math.max(-1, (v1x * v2x + v1y * v2y) / mag))
+  return (Math.acos(cos) * 180) / Math.PI
+}
+
+/**
+ * Joint angle for one body side. Landmarks are normalized to the video frame,
+ * so x is scaled by the width/height aspect before measuring — otherwise
+ * angles are skewed on non-square frames.
+ */
+function measureSide(
+  points: PosePoint[],
+  side: [number, number, number],
+  aspect: number,
+): number | null {
+  const [a, b, c] = side
+  const pa = points[a]
+  const pb = points[b]
+  const pc = points[c]
+  if (!pa || !pb || !pc) return null
+  if (pa.visibility < VISIBILITY_MIN || pb.visibility < VISIBILITY_MIN || pc.visibility < VISIBILITY_MIN) {
+    return null
+  }
+  return angleAt(pa.x * aspect, pa.y, pb.x * aspect, pb.y, pc.x * aspect, pc.y)
+}
+
+/**
+ * Jumping-jack progress as a pseudo angle: both wrists overhead → 170, both
+ * between shoulder and head → 120, both below the shoulders → 60.
+ */
+function measureArmsUp(points: PosePoint[]): number | null {
+  const nose = points[NOSE]
+  const ls = points[LEFT_SHOULDER]
+  const rs = points[RIGHT_SHOULDER]
+  const lw = points[LEFT_WRIST]
+  const rw = points[RIGHT_WRIST]
+  if (!nose || !ls || !rs || !lw || !rw) return null
+  const visibility = Math.min(nose.visibility, ls.visibility, rs.visibility, lw.visibility, rw.visibility)
+  if (visibility < VISIBILITY_MIN) return null
+  const shoulderY = (ls.y + rs.y) / 2
+  if (lw.y < nose.y && rw.y < nose.y) return 170
+  if (lw.y < shoulderY && rw.y < shoulderY) return 120
+  return 60
+}
+
+/**
+ * Torso angle from vertical: 0° = standing upright, 90° = lying/plank.
+ * Returns null when shoulders or hips are not clearly visible.
+ */
+function torsoAngleFromVertical(points: PosePoint[], aspect: number): number | null {
+  const ls = points[LEFT_SHOULDER]
+  const rs = points[RIGHT_SHOULDER]
+  const lh = points[LEFT_HIP]
+  const rh = points[RIGHT_HIP]
+  if (!ls || !rs || !lh || !rh) return null
+  if (Math.min(ls.visibility, rs.visibility, lh.visibility, rh.visibility) < VISIBILITY_MIN) return null
+  const shoulder = midpoint(ls, rs, aspect)
+  const hip = midpoint(lh, rh, aspect)
+  return (Math.atan2(Math.abs(shoulder.x - hip.x), Math.abs(shoulder.y - hip.y)) * 180) / Math.PI
+}
+
+/**
+ * Burpee progress as a pseudo angle: standing upright → ~170, plank/crouch →
+ * ~80, so the shared opens/closes state machine applies.
+ */
+function measureTorsoUpright(points: PosePoint[], aspect: number): number | null {
+  const theta = torsoAngleFromVertical(points, aspect)
+  return theta === null ? null : 170 - theta
+}
+
+function midpoint(a: PosePoint, b: PosePoint, aspect: number): { x: number; y: number } {
+  return { x: ((a.x + b.x) / 2) * aspect, y: (a.y + b.y) / 2 }
+}
+
+/** 'yes' = in pose, 'no' = visible but not in pose, 'unseen' = can't tell. */
+type PoseCheck = 'yes' | 'no' | 'unseen'
+
+function checkPlank(points: PosePoint[], aspect: number): PoseCheck {
+  const required = [LEFT_SHOULDER, RIGHT_SHOULDER, LEFT_HIP, RIGHT_HIP, LEFT_KNEE, RIGHT_KNEE]
+  if (!required.every((i) => (points[i]?.visibility ?? 0) >= VISIBILITY_MIN)) return 'unseen'
+  const shoulder = midpoint(points[LEFT_SHOULDER], points[RIGHT_SHOULDER], aspect)
+  const hip = midpoint(points[LEFT_HIP], points[RIGHT_HIP], aspect)
+  const knee = midpoint(points[LEFT_KNEE], points[RIGHT_KNEE], aspect)
+  // 0° means the torso line is horizontal (lying down); 90° means upright.
+  const torsoAngle = (Math.atan2(Math.abs(hip.y - shoulder.y), Math.abs(hip.x - shoulder.x)) * 180) / Math.PI
+  const straightness = angleAt(shoulder.x, shoulder.y, hip.x, hip.y, knee.x, knee.y)
+  return torsoAngle <= 35 && straightness >= 140 ? 'yes' : 'no'
+}
+
+function checkWallSit(points: PosePoint[], aspect: number): PoseCheck {
+  const required = [
+    LEFT_SHOULDER, RIGHT_SHOULDER, LEFT_HIP, RIGHT_HIP, LEFT_KNEE, RIGHT_KNEE, LEFT_ANKLE, RIGHT_ANKLE,
+  ]
+  if (!required.every((i) => (points[i]?.visibility ?? 0) >= VISIBILITY_MIN)) return 'unseen'
+  const kneeAngle =
+    measureSide(points, [LEFT_HIP, LEFT_KNEE, LEFT_ANKLE], aspect) ??
+    measureSide(points, [RIGHT_HIP, RIGHT_KNEE, RIGHT_ANKLE], aspect)
+  if (kneeAngle === null) return 'unseen'
+  // 0° means the torso is vertical (sitting upright against a wall).
+  const torsoFromVertical = torsoAngleFromVertical(points, aspect)
+  if (torsoFromVertical === null) return 'unseen'
+  return kneeAngle >= 85 && kneeAngle <= 115 && torsoFromVertical <= 35 ? 'yes' : 'no'
+}
+
+/**
+ * Advances the tracker by one frame. Mutates `state`; returns what happened.
+ * `points` is the full 33-landmark array (or null when nothing was detected).
+ */
+export function updateTracker(
+  state: TrackerState,
+  exercise: string,
+  points: PosePoint[] | null,
+  aspect: number,
+  nowMs: number,
+): TrackerFrame {
+  const config = getExerciseConfig(exercise)
+  const frame: TrackerFrame = {
+    repCounted: false,
+    secondsDelta: 0,
+    phase: state.phase,
+    angle: null,
+    personVisible: false,
+    cue: '',
+  }
+
+  if (!config || !points || points.length < 29) {
+    resetToUnseen(state, nowMs, frame, 'Step back so your whole body is visible')
+    return frame
+  }
+
+  if (config.kind === 'timed') {
+    return updateTimed(state, config, points, aspect, nowMs, frame)
+  }
+  return updateReps(state, config, points, aspect, nowMs, frame)
+}
+
+function resetToUnseen(state: TrackerState, nowMs: number, frame: TrackerFrame, cue: string): TrackerFrame {
+  state.phase = 'unknown'
+  state.sidePhases = []
+  state.smoothed = []
+  state.lastUpdateMs = nowMs
+  frame.phase = 'unknown'
+  frame.cue = cue
+  return frame
+}
+
+function updateReps(
+  state: TrackerState,
+  config: RepConfig,
+  points: PosePoint[],
+  aspect: number,
+  nowMs: number,
+  frame: TrackerFrame,
+): TrackerFrame {
+  // Optional torso-position gate: only count while the body is in the right
+  // overall position (e.g. plank for mountain climbers, standing for high knees).
+  if (config.measure === 'joint' && config.torsoGate) {
+    const theta = torsoAngleFromVertical(points, aspect)
+    const gateOpen = theta !== null && (config.torsoGate === 'upright' ? theta <= 40 : theta >= 55)
+    if (!gateOpen) {
+      frame.personVisible = true
+      state.phase = 'unknown'
+      frame.phase = 'unknown'
+      frame.cue = config.torsoGate === 'horizontal' ? 'Get into a plank position' : 'Stand upright in frame'
+      return frame
+    }
+  }
+
+  const measurements =
+    config.measure === 'joint'
+      ? (config.sides ?? []).map((side) => measureSide(points, side, aspect))
+      : config.measure === 'armsUp'
+        ? [measureArmsUp(points)]
+        : [measureTorsoUpright(points, aspect)]
+
+  if (measurements.every((m) => m === null)) {
+    return resetToUnseen(state, nowMs, frame, 'Make sure your whole body is in frame')
+  }
+
+  frame.personVisible = true
+  const usable = measurements.filter((m): m is number => m !== null)
+  frame.angle = Math.min(...usable)
+
+  // (Re)initialize per-side machine state when the exercise changes.
+  if (state.sidePhases.length !== measurements.length) {
+    state.sidePhases = measurements.map(() => 'unknown' as TrackPhase)
+    state.smoothed = measurements.map(() => null)
+  }
+
+  const isDown = (angle: number) =>
+    config.direction === 'opens' ? angle <= config.downThreshold : angle >= config.downThreshold
+  const isUp = (angle: number) =>
+    config.direction === 'opens' ? angle >= config.upThreshold : angle <= config.upThreshold
+
+  measurements.forEach((raw, i) => {
+    if (raw === null) return
+    const prev = state.smoothed[i]
+    const angle = prev === null ? raw : prev + SMOOTHING * (raw - prev)
+    state.smoothed[i] = angle
+
+    const phase = state.sidePhases[i]
+    if (phase === 'unknown') {
+      // Arm the machine from wherever the person currently is.
+      if (isUp(angle)) state.sidePhases[i] = 'up'
+      else if (isDown(angle)) state.sidePhases[i] = 'down'
+    } else if (phase === 'up') {
+      if (isDown(angle)) state.sidePhases[i] = 'down'
+    } else if (isUp(angle) && nowMs - state.lastRepAt >= config.minRepIntervalMs) {
+      state.sidePhases[i] = 'up'
+      state.lastRepAt = nowMs
+      frame.repCounted = true
+    }
+  })
+
+  // Aggregate phase for the UI badge: any side at the bottom wins.
+  if (state.sidePhases.includes('down')) frame.phase = 'down'
+  else if (state.sidePhases.includes('up')) frame.phase = 'up'
+  else frame.phase = 'unknown'
+  state.phase = frame.phase
+
+  frame.cue =
+    frame.phase === 'down'
+      ? config.cues.atDown
+      : frame.phase === 'up'
+        ? config.cues.atUp
+        : 'Get into position'
+  return frame
+}
+
+function updateTimed(
+  state: TrackerState,
+  config: TimedConfig,
+  points: PosePoint[],
+  aspect: number,
+  nowMs: number,
+  frame: TrackerFrame,
+): TrackerFrame {
+  const dtMs = state.lastUpdateMs === null ? 0 : Math.min(MAX_FRAME_GAP_MS, nowMs - state.lastUpdateMs)
+  state.lastUpdateMs = nowMs
+
+  const check = config.pose === 'plank' ? checkPlank(points, aspect) : checkWallSit(points, aspect)
+  if (check === 'unseen') {
+    frame.phase = 'unknown'
+    frame.cue = 'Make sure your whole body is in frame'
+    return frame
+  }
+
+  frame.personVisible = true
+  const inPose = check === 'yes'
+  if (inPose) {
+    state.holdSeconds += dtMs / 1000
+    const whole = Math.floor(state.holdSeconds)
+    if (whole > state.holdEmitted) {
+      frame.secondsDelta = whole - state.holdEmitted
+      state.holdEmitted = whole
+    }
+  }
+
+  frame.phase = inPose ? 'up' : 'unknown'
+  frame.cue = inPose ? config.cues.inPose : config.cues.outPose
+  return frame
+}
