@@ -57,8 +57,10 @@ function WorkoutSession({ date }: { date: string }) {
     const firstIncomplete = exercises.findIndex((e) => (saved[e.exercise] ?? 0) < e.target)
     return firstIncomplete === -1 ? 0 : firstIncomplete
   })
-  // The bear demonstrates the movement before the camera starts; replayable.
-  const [demoStarted, setDemoStarted] = useState(false)
+  // The bear demonstrates every exercise before its camera tracking starts.
+  const [sessionStarted, setSessionStarted] = useState(false)
+  // Index of the exercise whose demo is on screen, or null while tracking.
+  const [demoIndex, setDemoIndex] = useState<number | null>(null)
 
   const current = exercises[index]
   const currentCount = current ? (counts[current.exercise] ?? 0) : 0
@@ -79,10 +81,15 @@ function WorkoutSession({ date }: { date: string }) {
     setCounts((c) => ({ ...c, [name]: Math.max(0, (c[name] ?? 0) + delta) }))
   }
 
-  // Auto-advance to the next exercise shortly after hitting its target.
+  // Auto-advance to the next exercise shortly after hitting its target —
+  // through that exercise's bear demo, which gates its tracking.
   useEffect(() => {
     if (!currentReached || isLast) return
-    const timer = window.setTimeout(() => setIndex((i) => Math.min(i + 1, exerciseCount - 1)), 1800)
+    const timer = window.setTimeout(() => {
+      const nextIdx = Math.min(index + 1, exerciseCount - 1)
+      setIndex(nextIdx)
+      setDemoIndex(nextIdx)
+    }, 1800)
     return () => window.clearTimeout(timer)
   }, [currentReached, isLast, index, exerciseCount])
 
@@ -179,7 +186,7 @@ function WorkoutSession({ date }: { date: string }) {
 
   // Bear demo: plays before the session starts, on any workout day (today,
   // make-up days, and future previews). The camera only opens after it.
-  if (!demoStarted) {
+  if (!sessionStarted) {
     const demoExercise = current ?? exercises[0]
     return (
       <section className="mx-auto max-w-3xl">
@@ -217,11 +224,11 @@ function WorkoutSession({ date }: { date: string }) {
             the bear do it first, then follow along on camera.
           </p>
           <div className="mt-7 flex flex-wrap justify-center gap-3">
-            <Button size="lg" onClick={() => setDemoStarted(true)}>
+            <Button size="lg" onClick={() => setSessionStarted(true)}>
               Start workout
               <Play className="h-5 w-5" aria-hidden />
             </Button>
-            <Button variant="ghost" size="lg" onClick={() => setDemoStarted(true)}>
+            <Button variant="ghost" size="lg" onClick={() => setSessionStarted(true)}>
               Skip demo
             </Button>
           </div>
@@ -232,6 +239,7 @@ function WorkoutSession({ date }: { date: string }) {
 
   // Active circuit session
   const target = current.target
+  const demoExercise = demoIndex !== null ? exercises[demoIndex] : null
   const unit = current.unit
   const step = unit === 'seconds' ? 5 : 1
   const pct = Math.min(1, currentCount / (target || 1))
@@ -270,7 +278,10 @@ function WorkoutSession({ date }: { date: string }) {
             <button
               key={e.exercise}
               type="button"
-              onClick={() => setIndex(i)}
+              onClick={() => {
+                setIndex(i)
+                setDemoIndex(i)
+              }}
               className={`flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3.5 py-2 text-sm font-semibold transition-colors duration-150 ${
                 done
                   ? 'border-accent/30 bg-accent-soft text-accent'
@@ -290,14 +301,40 @@ function WorkoutSession({ date }: { date: string }) {
         })}
       </div>
 
-      {/* Camera tracks the current exercise; counting pauses once its target is hit. */}
-      <CameraTracker
-        exercise={current.exercise}
-        unit={unit}
-        paused={currentReached}
-        onRep={() => bumpCurrent(1)}
-        onSecond={() => bumpCurrent(1)}
-      />
+      {/* Camera tracks the current exercise; counting pauses while the demo
+          overlay is up or once the target is hit. The tracker stays mounted
+          under the overlay so the model and camera don't reload. */}
+      <div className="relative mt-6">
+        <CameraTracker
+          exercise={current.exercise}
+          unit={unit}
+          paused={currentReached || demoIndex !== null}
+          onRep={() => bumpCurrent(1)}
+          onSecond={() => bumpCurrent(1)}
+        />
+        {demoExercise && (
+          <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-1.5 overflow-y-auto rounded-2xl border border-line bg-surface/95 p-6 text-center shadow-card backdrop-blur-sm">
+            <p className="text-xs font-semibold uppercase tracking-[0.12em] text-ink-faint">
+              Bear demo
+            </p>
+            <BearDemo exercise={demoExercise.exercise} />
+            <p className="mt-1 text-lg font-bold text-ink">{demoExercise.exercise}</p>
+            <p className="max-w-xs text-sm text-ink-soft">
+              {demoExercise.target} {demoExercise.unit === 'seconds' ? 'seconds' : 'reps'} — watch
+              the bear, then follow along on camera.
+            </p>
+            <div className="mt-3 flex flex-wrap justify-center gap-2">
+              <Button onClick={() => setDemoIndex(null)}>
+                Start
+                <Play className="h-4 w-4" aria-hidden />
+              </Button>
+              <Button variant="ghost" onClick={() => setDemoIndex(null)}>
+                Skip demo
+              </Button>
+            </div>
+          </div>
+        )}
+      </div>
 
       <div className="animate-rise-in mt-6 flex flex-col items-center rounded-2xl border border-line bg-surface p-8 shadow-card [animation-delay:100ms] sm:p-10">
         <p className="text-xs font-semibold uppercase tracking-[0.12em] text-ink-faint">
@@ -357,14 +394,18 @@ function WorkoutSession({ date }: { date: string }) {
             variant="secondary"
             size="md"
             className="mt-5"
-            onClick={() => setIndex((i) => Math.min(i + 1, exerciseCount - 1))}
+            onClick={() => {
+              const nextIdx = Math.min(index + 1, exerciseCount - 1)
+              setIndex(nextIdx)
+              setDemoIndex(nextIdx)
+            }}
           >
             Skip to {next?.exercise}
             <ChevronRight className="h-4 w-4" aria-hidden />
           </Button>
         )}
 
-        <Button variant="ghost" size="md" className="mt-5" onClick={() => setDemoStarted(false)}>
+        <Button variant="ghost" size="md" className="mt-5" onClick={() => setDemoIndex(index)}>
           <RotateCcw className="h-4 w-4" aria-hidden />
           Bear demo
         </Button>

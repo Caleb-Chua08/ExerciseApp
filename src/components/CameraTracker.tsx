@@ -260,7 +260,7 @@ export default function CameraTracker({ exercise, unit, paused = false, onRep, o
   const mirrored = facing === 'user'
 
   return (
-    <div className="animate-rise-in mt-6">
+    <div className="animate-rise-in">
       <div
         className="relative mx-auto w-full overflow-hidden rounded-2xl border border-line bg-ink shadow-card"
         style={{ aspectRatio: aspect, maxHeight: 'min(70vh, 560px)' }}
