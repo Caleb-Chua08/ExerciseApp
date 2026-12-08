@@ -6,8 +6,11 @@ import { getDaySchedule } from './program'
  * Progress persistence for a single user on static hosting: the state is
  * serialized as JSON into localStorage (a static site cannot write files on
  * the server, so localStorage is the appropriate store here).
+ *
+ * The key is versioned — bumping it (v1 → v2) abandons old data wholesale,
+ * which wiped the sessions saved while rep detection was being calibrated.
  */
-const STORAGE_KEY = 'exercise-buddy:progress:v1'
+const STORAGE_KEY = 'exercise-buddy:progress:v2'
 
 export interface WorkoutRecord {
   reps: number
@@ -97,7 +100,14 @@ export function useProgress() {
     [update],
   )
 
-  return { progress, recordWorkout }
+  /** Erases everything — workouts, coins, streak and start date — and saves. */
+  const resetProgress = useCallback(() => {
+    const fresh = createInitialProgress()
+    setProgress(fresh)
+    saveProgress(fresh)
+  }, [])
+
+  return { progress, recordWorkout, resetProgress }
 }
 
 /** Total estimated kcal recorded within the calendar month of `today`. */

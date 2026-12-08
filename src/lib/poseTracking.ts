@@ -5,10 +5,11 @@
  *
  * Rep counting uses a hysteresis state machine per exercise: the tracked
  * measurement must pass one threshold and return past the other to count one
- * rep, with a minimum interval to reject jitter and half reps. Joint exercises
- * run one machine per body side (a rep counts when any side completes), which
- * makes alternating moves like high knees count naturally while symmetric
- * moves like squats still count once per rep.
+ * rep, with a minimum interval to reject jitter and half reps. Alternating
+ * joint exercises (high knees, mountain climbers) run one machine per body
+ * side, so each leg counts on its own. Symmetric exercises (squats, push-ups,
+ * glute bridges, sit-ups) run a single shared machine over both sides — see
+ * updateSymmetricReps.
  */
 
 export interface PosePoint {
@@ -70,6 +71,12 @@ interface RepConfig {
    */
   torsoGate?: 'upright' | 'horizontal'
   /**
+   * True when both body sides move together (squat, push-up, glute bridge,
+   * sit-up): the per-side angles feed ONE shared state machine instead of two
+   * independent ones, so a lagging or noisy side can't count a rep twice.
+   */
+  symmetric?: boolean
+  /**
    * 'opens': the joint opens during the rep (squat, bridge) — rest = large angle.
    * 'closes': the joint closes during the rep (sit-up, high knees) — rest = small angle.
    */
@@ -94,6 +101,7 @@ const REP_CONFIGS: Record<string, RepConfig> = {
   Squats: {
     kind: 'reps',
     measure: 'joint',
+    symmetric: true,
     direction: 'opens',
     sides: [
       [LEFT_HIP, LEFT_KNEE, LEFT_ANKLE],
@@ -101,12 +109,13 @@ const REP_CONFIGS: Record<string, RepConfig> = {
     ],
     downThreshold: 100,
     upThreshold: 155,
-    minRepIntervalMs: 700,
+    minRepIntervalMs: 900,
     cues: { atDown: 'Now stand back up', atUp: 'Lower into a squat' },
   },
   'Push-ups': {
     kind: 'reps',
     measure: 'joint',
+    symmetric: true,
     direction: 'opens',
     sides: [
       [LEFT_SHOULDER, LEFT_ELBOW, LEFT_WRIST],
@@ -133,6 +142,7 @@ const REP_CONFIGS: Record<string, RepConfig> = {
   'Glute bridges': {
     kind: 'reps',
     measure: 'joint',
+    symmetric: true,
     direction: 'opens',
     sides: [
       [LEFT_SHOULDER, LEFT_HIP, LEFT_KNEE],
@@ -146,6 +156,7 @@ const REP_CONFIGS: Record<string, RepConfig> = {
   'Sit-ups': {
     kind: 'reps',
     measure: 'joint',
+    symmetric: true,
     direction: 'closes',
     sides: [
       [LEFT_SHOULDER, LEFT_HIP, LEFT_KNEE],
@@ -205,6 +216,7 @@ const REP_CONFIGS: Record<string, RepConfig> = {
   'Squat jumps': {
     kind: 'reps',
     measure: 'joint',
+    symmetric: true,
     direction: 'opens',
     sides: [
       [LEFT_HIP, LEFT_KNEE, LEFT_ANKLE],
@@ -466,6 +478,13 @@ function updateReps(
   }
 
   frame.personVisible = true
+
+  // Symmetric moves: both sides share one machine, so one rep = one count.
+  if (config.symmetric) {
+    updateSymmetricReps(state, config, measurements, nowMs, frame)
+    return frame
+  }
+
   const usable = measurements.filter((m): m is number => m !== null)
   frame.angle = Math.min(...usable)
 
@@ -513,6 +532,71 @@ function updateReps(
         ? config.cues.atUp
         : 'Get into position'
   return frame
+}
+
+/**
+ * One shared rep machine for symmetric exercises. It arms 'down' from
+ * whichever side is most flexed and counts when whichever side extends first
+ * — a second count then requires a genuinely new rep, so a lagging or noisy
+ * side can no longer register the same squat twice.
+ */
+function updateSymmetricReps(
+  state: TrackerState,
+  config: RepConfig,
+  raw: (number | null)[],
+  nowMs: number,
+  frame: TrackerFrame,
+): void {
+  // (Re)initialize when the exercise changed or the person was lost.
+  if (state.sidePhases.length !== 1 || state.smoothed.length !== 2) {
+    state.sidePhases = ['unknown']
+    state.smoothed = [null, null]
+  }
+
+  const usable = raw.filter((m): m is number => m !== null)
+  const minRaw = Math.min(...usable)
+  const maxRaw = Math.max(...usable)
+  const prevMin = state.smoothed[0] ?? null
+  const prevMax = state.smoothed[1] ?? null
+  const minAngle = prevMin === null ? minRaw : prevMin + SMOOTHING * (minRaw - prevMin)
+  const maxAngle = prevMax === null ? maxRaw : prevMax + SMOOTHING * (maxRaw - prevMax)
+  state.smoothed[0] = minAngle
+  state.smoothed[1] = maxAngle
+  frame.angle = minAngle
+
+  // Hysteresis with one lenient check per direction: 'opens' (squat-like)
+  // arms when any side is deeply bent (min) and completes when any side is
+  // fully extended (max); 'closes' (sit-up-like) mirrors it.
+  const isDown =
+    config.direction === 'opens'
+      ? minAngle <= config.downThreshold
+      : maxAngle >= config.downThreshold
+  const isUp =
+    config.direction === 'opens'
+      ? maxAngle >= config.upThreshold
+      : minAngle <= config.upThreshold
+
+  const phase = state.sidePhases[0]
+  if (phase === 'unknown') {
+    // Arm the machine from wherever the person currently is.
+    if (isUp) state.sidePhases[0] = 'up'
+    else if (isDown) state.sidePhases[0] = 'down'
+  } else if (phase === 'up') {
+    if (isDown) state.sidePhases[0] = 'down'
+  } else if (isUp && nowMs - state.lastRepAt >= config.minRepIntervalMs) {
+    state.sidePhases[0] = 'up'
+    state.lastRepAt = nowMs
+    frame.repCounted = true
+  }
+
+  frame.phase = state.sidePhases[0]
+  state.phase = frame.phase
+  frame.cue =
+    frame.phase === 'down'
+      ? config.cues.atDown
+      : frame.phase === 'up'
+        ? config.cues.atUp
+        : 'Get into position'
 }
 
 function updateTimed(

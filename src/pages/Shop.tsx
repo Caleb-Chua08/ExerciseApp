@@ -1,4 +1,6 @@
-import { Coins } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { Check, Coins, RotateCcw } from 'lucide-react'
+import Button from '../components/Button'
 import RewardCard from '../components/RewardCard'
 import { useProgress } from '../lib/progress'
 
@@ -17,7 +19,20 @@ const CARD_DELAYS = [
 ] as const
 
 export default function Shop() {
-  const { progress } = useProgress()
+  const { progress, resetProgress } = useProgress()
+  const [confirmingReset, setConfirmingReset] = useState(false)
+
+  // The confirm step is transient — it reverts if not completed quickly.
+  useEffect(() => {
+    if (!confirmingReset) return
+    const timer = window.setTimeout(() => setConfirmingReset(false), 5000)
+    return () => window.clearTimeout(timer)
+  }, [confirmingReset])
+
+  const handleReset = () => {
+    resetProgress()
+    setConfirmingReset(false)
+  }
 
   return (
     <section className="mx-auto max-w-4xl">
@@ -43,6 +58,23 @@ export default function Shop() {
             className={`animate-rise-in ${CARD_DELAYS[i]}`}
           />
         ))}
+      </div>
+
+      <div className="mt-12 flex flex-col items-center gap-2 border-t border-line pt-6">
+        {confirmingReset ? (
+          <Button variant="secondary" size="sm" onClick={handleReset}>
+            <Check className="h-4 w-4" aria-hidden />
+            Tap again to erase everything
+          </Button>
+        ) : (
+          <Button variant="ghost" size="sm" onClick={() => setConfirmingReset(true)}>
+            <RotateCcw className="h-4 w-4" aria-hidden />
+            Reset progress
+          </Button>
+        )}
+        <p className="text-xs text-ink-faint">
+          Clears coins, streaks and workout history. This cannot be undone.
+        </p>
       </div>
     </section>
   )
