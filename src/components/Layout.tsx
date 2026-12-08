@@ -44,7 +44,12 @@ export default function Layout({ children }: LayoutProps) {
       <footer className="border-t border-line">
         <div className="mx-auto flex max-w-5xl items-center justify-center gap-1.5 px-4 py-6 sm:px-6">
           <Flower2 className="h-3.5 w-3.5 text-rose-300" aria-hidden />
-          <p className="text-sm text-ink-faint">© 2026 Exercise Buddy</p>
+          <p className="text-sm text-ink-faint">
+            © 2026 Exercise Buddy ·{' '}
+            <Link to="/admin" className="transition-colors hover:text-ink-soft">
+              Admin
+            </Link>
+          </p>
         </div>
       </footer>
     </div>

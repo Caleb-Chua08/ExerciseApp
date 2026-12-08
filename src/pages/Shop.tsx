@@ -1,21 +1,34 @@
 import { useEffect, useState } from 'react'
-import { Check, Coins, RotateCcw } from 'lucide-react'
+import { Check, Coins, Download, RotateCcw } from 'lucide-react'
 import Button from '../components/Button'
 import RewardCard from '../components/RewardCard'
 import { useProgress } from '../lib/progress'
+import { downloadProgressSnapshot } from '../lib/snapshot'
+import { isSyncConfigured } from '../lib/sync'
 
+// Coin economy: 1 coin per rep (and per hold-second), so a completed session
+// banks roughly 200–300 coins. Prices ladder from daily affection coupons to
+// big-ticket dates and cash — tweak freely, nothing else depends on them.
 const REWARDS = [
-  { id: 'bow-tie', emoji: '🎀', name: 'Bow Tie', price: 30 },
-  { id: 'party-hat', emoji: '🎩', name: 'Party Hat', price: 50 },
-  { id: 'cozy-scarf', emoji: '🧣', name: 'Cozy Scarf', price: 80 },
-  { id: 'gold-crown', emoji: '👑', name: 'Gold Crown', price: 150 },
+  { id: 'hug-claim', emoji: '🤗', name: 'Hug claim', price: 15 },
+  { id: 'kiss-claim', emoji: '💋', name: 'Kiss claim', price: 25 },
+  { id: 'cuddle-session', emoji: '🫂', name: 'Cuddle session', price: 40 },
+  { id: 'bubble-tea', emoji: '🧋', name: 'Bubble tea run', price: 50 },
+  { id: 'matcha-drink', emoji: '🍵', name: 'Matcha drink', price: 60 },
+  { id: 'shoulder-massage', emoji: '💆‍♀️', name: 'Shoulder massage', price: 90 },
+  { id: 'dessert-date', emoji: '🍰', name: 'Dessert date', price: 130 },
+  { id: 'dinner-on-me', emoji: '🍽️', name: 'Dinner — anywhere', price: 400 },
+  { id: 'rm-100', emoji: '💵', name: 'RM 100 cash', price: 1000 },
 ] as const
 
+// Staggered entrance delays; cycled with modulo for cards past the list length.
 const CARD_DELAYS = [
   '[animation-delay:120ms]',
   '[animation-delay:180ms]',
   '[animation-delay:240ms]',
   '[animation-delay:300ms]',
+  '[animation-delay:360ms]',
+  '[animation-delay:420ms]',
 ] as const
 
 export default function Shop() {
@@ -28,6 +41,8 @@ export default function Shop() {
     const timer = window.setTimeout(() => setConfirmingReset(false), 5000)
     return () => window.clearTimeout(timer)
   }, [confirmingReset])
+
+  const handleExport = () => downloadProgressSnapshot(progress)
 
   const handleReset = () => {
     resetProgress()
@@ -55,12 +70,21 @@ export default function Shop() {
             emoji={reward.emoji}
             name={reward.name}
             price={reward.price}
-            className={`animate-rise-in ${CARD_DELAYS[i]}`}
+            className={`animate-rise-in ${CARD_DELAYS[i % CARD_DELAYS.length]}`}
           />
         ))}
       </div>
 
       <div className="mt-12 flex flex-col items-center gap-2 border-t border-line pt-6">
+        <Button variant="secondary" size="sm" onClick={handleExport}>
+          <Download className="h-4 w-4" aria-hidden />
+          Save progress file
+        </Button>
+        <p className="text-xs text-ink-faint">
+          {isSyncConfigured()
+            ? 'Automatic sync is on — this file is an offline backup.'
+            : 'Downloads coins, streaks and workout history as JSON — send it to your coach.'}
+        </p>
         {confirmingReset ? (
           <Button variant="secondary" size="sm" onClick={handleReset}>
             <Check className="h-4 w-4" aria-hidden />

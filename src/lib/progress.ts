@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react'
 import { addDays, toISODate } from './dates'
 import { getDaySchedule } from './program'
+import { queueRemoteSync } from './sync'
 
 /**
  * Progress persistence for a single user on static hosting: the state is
@@ -66,6 +67,9 @@ export function useProgress() {
     setProgress((prev) => {
       const next = mutate(prev)
       saveProgress(next)
+      // Fire-and-forget remote sync — no-ops until syncConfig.ts is filled in.
+      // Lives beside saveProgress for the same reason: every change persists.
+      queueRemoteSync(next)
       return next
     })
   }, [])

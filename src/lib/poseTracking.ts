@@ -107,7 +107,10 @@ const REP_CONFIGS: Record<string, RepConfig> = {
       [LEFT_HIP, LEFT_KNEE, LEFT_ANKLE],
       [RIGHT_HIP, RIGHT_KNEE, RIGHT_ANKLE],
     ],
-    downThreshold: 100,
+    // Lenient depth: ~80% of a full squat. The knee only needs to bend to
+    // 115° (was 100°, near-parallel) for the rep to arm, so a half-depth
+    // squat registers. Standing up past 155° still completes it.
+    downThreshold: 115,
     upThreshold: 155,
     minRepIntervalMs: 900,
     cues: { atDown: 'Now stand back up', atUp: 'Lower into a squat' },
