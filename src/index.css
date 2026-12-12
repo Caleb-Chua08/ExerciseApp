@@ -20,6 +20,7 @@
   --color-bear: #9b6a47;
   --color-bear-dark: #3e2a1e;
   --color-bear-light: #efd9bd;
+  --color-bear-shade: #82573b;
   --color-blush: #f3b9c8;
 
   /* Elevation: quiet, layered shadows */
@@ -31,23 +32,6 @@
   --animate-blink: blink 4.6s ease-in-out infinite;
   --animate-tick: tick 0.18s ease-out;
   --animate-rise-in: rise-in 0.4s cubic-bezier(0.23, 1, 0.32, 1) backwards;
-
-  /* Bear exercise demo (per-exercise movement loops) */
-  --animate-bd-squat: bd-squat 1.6s ease-in-out infinite alternate;
-  --animate-bd-jump: bd-jump 1.5s ease-in-out infinite;
-  --animate-bd-bob: bd-bob 1.4s ease-in-out infinite alternate;
-  --animate-bd-lunge: bd-lunge 1.6s ease-in-out infinite alternate;
-  --animate-bd-hop: bd-hop 1.1s ease-in-out infinite;
-  --animate-bd-hold: bd-hold 0.22s ease-in-out infinite alternate;
-  --animate-bd-situp: bd-situp 1.6s ease-in-out infinite alternate;
-  --animate-bd-arm-raise: bd-arm-raise 1.1s ease-in-out infinite alternate;
-  --animate-bd-arm-raise-r: bd-arm-raise-r 1.1s ease-in-out infinite alternate;
-  --animate-bd-arm-swing: bd-arm-swing 0.5s ease-in-out infinite alternate;
-  --animate-bd-arm-swing-r: bd-arm-swing-r 0.5s ease-in-out infinite alternate;
-  --animate-bd-leg-lift: bd-leg-lift 1.6s ease-in-out infinite alternate;
-  --animate-bd-leg-lift-r: bd-leg-lift-r 1.6s ease-in-out infinite alternate;
-  --animate-bd-leg-fast: bd-leg-lift-fast 0.5s ease-in-out infinite alternate;
-  --animate-bd-leg-fast-r: bd-leg-lift-fast-r 0.5s ease-in-out infinite alternate;
 
   @keyframes bob {
     from {
@@ -79,154 +63,6 @@
     }
   }
 
-  @keyframes bd-squat {
-    from {
-      transform: translateY(0) scaleY(1);
-    }
-    to {
-      transform: translateY(12px) scaleY(0.82);
-    }
-  }
-
-  @keyframes bd-jump {
-    0% {
-      transform: translateY(0) scaleY(1);
-    }
-    15% {
-      transform: translateY(2px) scaleY(0.9);
-    }
-    45% {
-      transform: translateY(-26px) scaleY(1.05);
-    }
-    75% {
-      transform: translateY(0) scaleY(1);
-    }
-    85% {
-      transform: translateY(3px) scaleY(0.88);
-    }
-    100% {
-      transform: translateY(0) scaleY(1);
-    }
-  }
-
-  @keyframes bd-bob {
-    from {
-      transform: translateY(0);
-    }
-    to {
-      transform: translateY(10px);
-    }
-  }
-
-  @keyframes bd-lunge {
-    from {
-      transform: translateY(0);
-    }
-    to {
-      transform: translateY(10px) rotate(4deg);
-    }
-  }
-
-  @keyframes bd-hop {
-    0%,
-    100% {
-      transform: translateY(0);
-    }
-    50% {
-      transform: translateY(-7px);
-    }
-  }
-
-  @keyframes bd-hold {
-    from {
-      transform: translateX(-1.5px);
-    }
-    to {
-      transform: translateX(1.5px);
-    }
-  }
-
-  @keyframes bd-situp {
-    from {
-      transform: scaleY(1);
-    }
-    to {
-      transform: scaleY(0.72) translateY(8px);
-    }
-  }
-
-  @keyframes bd-arm-raise {
-    from {
-      transform: rotate(10deg);
-    }
-    to {
-      transform: rotate(-160deg);
-    }
-  }
-
-  @keyframes bd-arm-raise-r {
-    from {
-      transform: rotate(-10deg);
-    }
-    to {
-      transform: rotate(160deg);
-    }
-  }
-
-  @keyframes bd-arm-swing {
-    from {
-      transform: rotate(24deg);
-    }
-    to {
-      transform: rotate(-28deg);
-    }
-  }
-
-  @keyframes bd-arm-swing-r {
-    from {
-      transform: rotate(-24deg);
-    }
-    to {
-      transform: rotate(28deg);
-    }
-  }
-
-  @keyframes bd-leg-lift {
-    from {
-      transform: rotate(0deg);
-    }
-    to {
-      transform: rotate(-52deg);
-    }
-  }
-
-  @keyframes bd-leg-lift-r {
-    from {
-      transform: rotate(0deg);
-    }
-    to {
-      transform: rotate(52deg);
-    }
-  }
-
-  @keyframes bd-leg-lift-fast {
-    from {
-      transform: rotate(0deg);
-    }
-    to {
-      transform: rotate(-58deg);
-    }
-  }
-
-  @keyframes bd-leg-lift-fast-r {
-    from {
-      transform: rotate(0deg);
-    }
-    to {
-      transform: rotate(58deg);
-    }
-  }
-
   @keyframes rise-in {
     from {
       opacity: 0;
@@ -237,6 +73,760 @@
       transform: translateY(0);
     }
   }
+}
+
+/* ─── Bear exercise demo ────────────────────────────────────────────────
+   The demo bear is an articulated SVG puppet: torso and head pivot at the
+   spine, each arm at the shoulder + elbow, each leg at the hip + knee.
+   Every exercise choreographs all joints with coordinated keyframes
+   (one loop = one rep) so the movement shows real form: which joint
+   bends, in which order, and at what tempo.
+
+   The bear faces left. For hanging limbs (arms/legs, drawn pointing down)
+   rotate(+θ) swings them forward; the torso (drawn pointing up) rotates
+   −θ to lean forward; the head rotates +θ to tip the nose up. Prone poses
+   (push-up family) rotate the whole figure about the pelvis so hands and
+   toes plant on the ground line; supine poses (bridge/sit-up) rotate
+   +90deg to lie the bear on its back. */
+
+.bd {
+  display: block;
+}
+
+.bd-figure,
+.bd-bob,
+.bd-torso,
+.bd-head,
+.bd-armF,
+.bd-armB,
+.bd-foreF,
+.bd-foreB,
+.bd-legF,
+.bd-legB,
+.bd-shinF,
+.bd-shinB,
+.bd-armL,
+.bd-armR,
+.bd-legL,
+.bd-legR {
+  transform-box: view-box;
+}
+
+.bd-figure,
+.bd-bob {
+  transform-origin: 118px 130px;
+}
+.bd-torso {
+  transform-origin: 118px 122px;
+}
+.bd-head {
+  transform-origin: 121px 62px;
+}
+.bd-armF,
+.bd-armB {
+  transform-origin: 125px 71px;
+}
+.bd-foreF,
+.bd-foreB {
+  transform-origin: 125px 105px;
+}
+.bd-legF,
+.bd-legB {
+  transform-origin: 118px 122px;
+}
+.bd-shinF,
+.bd-shinB {
+  transform-origin: 118px 162px;
+}
+.bd-armL {
+  transform-origin: 110px 80px;
+}
+.bd-armR {
+  transform-origin: 150px 80px;
+}
+.bd-legL {
+  transform-origin: 121px 146px;
+}
+.bd-legR {
+  transform-origin: 139px 146px;
+}
+
+/* Ground shadow widens for lying poses */
+.bd-shadow {
+  transform-origin: 118px 192px;
+}
+.bd--pushups .bd-shadow,
+.bd--glute-bridges .bd-shadow,
+.bd--situps .bd-shadow,
+.bd--plank .bd-shadow,
+.bd--mountain-climbers .bd-shadow {
+  transform: translateX(-10px) scaleX(2.1);
+}
+.bd--wall-sit .bd-shadow {
+  transform: translateX(4px) scaleX(0.8);
+}
+.bd--jumping-jacks .bd-shadow {
+  transform: translateX(12px);
+}
+
+/* Static pose settings (joints that hold still during the rep) */
+.bd--pushups .bd-figure,
+.bd--mountain-climbers .bd-figure {
+  transform: translateY(24.5px) rotate(-60deg);
+}
+.bd--pushups .bd-head,
+.bd--mountain-climbers .bd-head {
+  transform: rotate(90deg);
+}
+.bd--pushups .bd-armF,
+.bd--pushups .bd-armB,
+.bd--mountain-climbers .bd-armF,
+.bd--mountain-climbers .bd-armB {
+  animation: none;
+  transform: rotate(66deg);
+}
+.bd--pushups .bd-foreF,
+.bd--pushups .bd-foreB,
+.bd--mountain-climbers .bd-foreF,
+.bd--mountain-climbers .bd-foreB {
+  animation: none;
+  transform: rotate(-68deg);
+}
+.bd--plank .bd-figure {
+  transform: translateY(41.8px) rotate(-78.5deg);
+}
+.bd--plank .bd-armF,
+.bd--plank .bd-armB {
+  animation: none;
+  transform: rotate(58deg);
+}
+.bd--plank .bd-foreF,
+.bd--plank .bd-foreB {
+  animation: none;
+  transform: rotate(52deg);
+}
+.bd--glute-bridges .bd-figure,
+.bd--situps .bd-figure {
+  transform: translateY(46px) rotate(90deg);
+}
+.bd--situps .bd-armF,
+.bd--situps .bd-armB {
+  animation: none;
+  transform: rotate(90deg);
+}
+.bd--situps .bd-foreF,
+.bd--situps .bd-foreB {
+  animation: none;
+  transform: rotate(45deg);
+}
+.bd--situps .bd-legF,
+.bd--situps .bd-legB {
+  animation: none;
+  transform: rotate(24deg);
+}
+.bd--situps .bd-shinF,
+.bd--situps .bd-shinB {
+  animation: none;
+  transform: rotate(-90deg);
+}
+.bd--wall-sit .bd-figure {
+  transform: translate(16px, 39px);
+}
+.bd--wall-sit .bd-legF,
+.bd--wall-sit .bd-legB {
+  animation: none;
+  transform: rotate(90deg);
+}
+.bd--wall-sit .bd-shinF,
+.bd--wall-sit .bd-shinB {
+  animation: none;
+  transform: rotate(-90deg);
+}
+.bd--wall-sit .bd-armF,
+.bd--wall-sit .bd-armB {
+  animation: none;
+  transform: rotate(55deg);
+}
+.bd--wall-sit .bd-foreF,
+.bd--wall-sit .bd-foreB {
+  animation: none;
+  transform: rotate(-19deg);
+}
+.bd--high-knees .bd-torso {
+  animation: none;
+  transform: rotate(-8deg);
+}
+.bd--high-knees .bd-foreF,
+.bd--high-knees .bd-foreB {
+  animation: none;
+  transform: rotate(-80deg);
+}
+
+/* Wall prop: only visible for the wall sit */
+.bd-prop {
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+.bd--wall-sit .bd-prop {
+  opacity: 1;
+}
+
+/* ── Exercise choreography bindings ────────────────────────────────────
+   All joints of one exercise share its duration so keyframe percentages
+   stay in lockstep; one loop = one full rep. */
+
+/* Squats: sit back and down, chest up, arms reach forward */
+.bd--squats .bd-figure {
+  animation: bdx-squat-figure 2.4s ease-in-out infinite;
+}
+.bd--squats .bd-torso {
+  animation: bdx-squat-torso 2.4s ease-in-out infinite;
+}
+.bd--squats .bd-head {
+  animation: bdx-squat-head 2.4s ease-in-out infinite;
+}
+.bd--squats .bd-armF,
+.bd--squats .bd-armB {
+  animation: bdx-squat-arm 2.4s ease-in-out infinite;
+}
+.bd--squats .bd-foreF,
+.bd--squats .bd-foreB {
+  animation: bdx-squat-fore 2.4s ease-in-out infinite;
+}
+.bd--squats .bd-legF,
+.bd--squats .bd-legB {
+  animation: bdx-squat-thigh 2.4s ease-in-out infinite;
+}
+.bd--squats .bd-shinF,
+.bd--squats .bd-shinB {
+  animation: bdx-squat-shin 2.4s ease-in-out infinite;
+}
+
+/* Squat jumps: load, explode, tuck, land soft */
+.bd--squat-jumps .bd-figure {
+  animation: bdx-jump-figure 1.6s ease-in-out infinite;
+}
+.bd--squat-jumps .bd-torso {
+  animation: bdx-jump-torso 1.6s ease-in-out infinite;
+}
+.bd--squat-jumps .bd-head {
+  animation: bdx-jump-head 1.6s ease-in-out infinite;
+}
+.bd--squat-jumps .bd-armF,
+.bd--squat-jumps .bd-armB {
+  animation: bdx-jump-arm 1.6s ease-in-out infinite;
+}
+.bd--squat-jumps .bd-foreF,
+.bd--squat-jumps .bd-foreB {
+  animation: bdx-jump-fore 1.6s ease-in-out infinite;
+}
+.bd--squat-jumps .bd-legF,
+.bd--squat-jumps .bd-legB {
+  animation: bdx-jump-thigh 1.6s ease-in-out infinite;
+}
+.bd--squat-jumps .bd-shinF,
+.bd--squat-jumps .bd-shinB {
+  animation: bdx-jump-shin 1.6s ease-in-out infinite;
+}
+
+/* Push-ups: plank line, elbows fold, chest dips and presses back up */
+.bd--pushups .bd-torso {
+  animation: bdx-pushup-torso 2s ease-in-out infinite;
+}
+.bd--pushups .bd-head {
+  animation: bdx-pushup-head 2s ease-in-out infinite;
+}
+.bd--pushups .bd-armF,
+.bd--pushups .bd-armB {
+  animation: bdx-pushup-arm 2s ease-in-out infinite;
+}
+.bd--pushups .bd-foreF,
+.bd--pushups .bd-foreB {
+  animation: bdx-pushup-fore 2s ease-in-out infinite;
+}
+
+/* Lunges: big step, drop the back knee straight down */
+.bd--lunges .bd-figure {
+  animation: bdx-lunge-figure 2.4s ease-in-out infinite;
+}
+.bd--lunges .bd-torso {
+  animation: bdx-lunge-torso 2.4s ease-in-out infinite;
+}
+.bd--lunges .bd-head {
+  animation: bdx-lunge-head 2.4s ease-in-out infinite;
+}
+.bd--lunges .bd-armF {
+  animation: bdx-lunge-armF 2.4s ease-in-out infinite;
+}
+.bd--lunges .bd-armB {
+  animation: bdx-lunge-armB 2.4s ease-in-out infinite;
+}
+.bd--lunges .bd-foreF,
+.bd--lunges .bd-foreB {
+  animation: bdx-lunge-fore 2.4s ease-in-out infinite;
+}
+.bd--lunges .bd-legF {
+  animation: bdx-lunge-thighF 2.4s ease-in-out infinite;
+}
+.bd--lunges .bd-shinF {
+  animation: bdx-lunge-shinF 2.4s ease-in-out infinite;
+}
+.bd--lunges .bd-legB {
+  animation: bdx-lunge-thighB 2.4s ease-in-out infinite;
+}
+.bd--lunges .bd-shinB {
+  animation: bdx-lunge-shinB 2.4s ease-in-out infinite;
+}
+
+/* Glute bridges: drive through the heels, lift the hips, ribs down */
+.bd--glute-bridges .bd-bob {
+  animation: bdx-bridge-bob 2s ease-in-out infinite;
+}
+.bd--glute-bridges .bd-torso {
+  animation: bdx-bridge-torso 2s ease-in-out infinite;
+}
+.bd--glute-bridges .bd-head {
+  animation: bdx-bridge-head 2s ease-in-out infinite;
+}
+.bd--glute-bridges .bd-legF,
+.bd--glute-bridges .bd-legB {
+  animation: bdx-bridge-thigh 2s ease-in-out infinite;
+}
+.bd--glute-bridges .bd-shinF,
+.bd--glute-bridges .bd-shinB {
+  animation: bdx-bridge-shin 2s ease-in-out infinite;
+}
+
+/* Sit-ups: curl the ribcage up to the hips */
+.bd--situps .bd-torso {
+  animation: bdx-situp-torso 2.2s ease-in-out infinite;
+}
+.bd--situps .bd-head {
+  animation: bdx-situp-head 2.2s ease-in-out infinite;
+}
+
+/* Jumping jacks (front view): hop the feet wide, clap overhead */
+.bd--jumping-jacks .bd-bob {
+  animation: bdx-jack-hop 1.1s ease-in-out infinite;
+}
+.bd--jumping-jacks .bd-armL {
+  animation: bdx-jack-armL 1.1s ease-in-out infinite;
+}
+.bd--jumping-jacks .bd-armR {
+  animation: bdx-jack-armR 1.1s ease-in-out infinite;
+}
+.bd--jumping-jacks .bd-legL {
+  animation: bdx-jack-legL 1.1s ease-in-out infinite;
+}
+.bd--jumping-jacks .bd-legR {
+  animation: bdx-jack-legR 1.1s ease-in-out infinite;
+}
+
+/* High knees: fast knee drive with opposite arm pump */
+.bd--high-knees .bd-bob {
+  animation: bdx-knee-bob 0.8s ease-in-out infinite;
+}
+.bd--high-knees .bd-legF {
+  animation: bdx-knee-thighF 0.8s ease-in-out infinite;
+}
+.bd--high-knees .bd-shinF {
+  animation: bdx-knee-shinF 0.8s ease-in-out infinite;
+}
+.bd--high-knees .bd-legB {
+  animation: bdx-knee-thighB 0.8s ease-in-out infinite;
+}
+.bd--high-knees .bd-shinB {
+  animation: bdx-knee-shinB 0.8s ease-in-out infinite;
+}
+.bd--high-knees .bd-armF {
+  animation: bdx-knee-armF 0.8s ease-in-out infinite;
+}
+.bd--high-knees .bd-armB {
+  animation: bdx-knee-armB 0.8s ease-in-out infinite;
+}
+
+/* Mountain climbers: plank base, alternating knee drives */
+.bd--mountain-climbers .bd-legF {
+  animation: bdx-climb-thighF 0.7s ease-in-out infinite;
+}
+.bd--mountain-climbers .bd-shinF {
+  animation: bdx-climb-shinF 0.7s ease-in-out infinite;
+}
+.bd--mountain-climbers .bd-legB {
+  animation: bdx-climb-thighB 0.7s ease-in-out infinite;
+}
+.bd--mountain-climbers .bd-shinB {
+  animation: bdx-climb-shinB 0.7s ease-in-out infinite;
+}
+
+/* Plank: one rigid line, quiet breathing hold */
+.bd--plank .bd-head {
+  animation: bdx-plank-head 2.4s ease-in-out infinite;
+}
+.bd--plank .bd-bob {
+  animation: bdx-plank-bob 2.4s ease-in-out infinite;
+}
+
+/* Wall sit: isometric hold with quiet breathing */
+.bd--wall-sit .bd-bob {
+  animation: bdx-wall-bob 2.8s ease-in-out infinite;
+}
+
+/* Burpees: squat → kick back to plank → press → jump up */
+.bd--burpees .bd-figure {
+  animation: bdx-burpee-figure 3s ease-in-out infinite;
+}
+.bd--burpees .bd-torso {
+  animation: bdx-burpee-torso 3s ease-in-out infinite;
+}
+.bd--burpees .bd-head {
+  animation: bdx-burpee-head 3s ease-in-out infinite;
+}
+.bd--burpees .bd-armF,
+.bd--burpees .bd-armB {
+  animation: bdx-burpee-arm 3s ease-in-out infinite;
+}
+.bd--burpees .bd-foreF,
+.bd--burpees .bd-foreB {
+  animation: bdx-burpee-fore 3s ease-in-out infinite;
+}
+.bd--burpees .bd-legF,
+.bd--burpees .bd-legB {
+  animation: bdx-burpee-thigh 3s ease-in-out infinite;
+}
+.bd--burpees .bd-shinF,
+.bd--burpees .bd-shinB {
+  animation: bdx-burpee-shin 3s ease-in-out infinite;
+}
+
+/* ── Keyframes ──────────────────────────────────────────────────────────
+   ease-in-out is declared per keyframe so each phase of the rep has its
+   own natural acceleration (slow into the bottom, snappy out of it). */
+
+@keyframes bdx-squat-figure {
+  0%, 100% { animation-timing-function: ease-in-out; transform: translate(0, 0); }
+  45%, 55% { animation-timing-function: ease-in-out; transform: translate(8px, 20px); }
+}
+@keyframes bdx-squat-torso {
+  0%, 100% { animation-timing-function: ease-in-out; transform: rotate(0deg); }
+  45%, 55% { animation-timing-function: ease-in-out; transform: rotate(-32deg); }
+}
+@keyframes bdx-squat-head {
+  0%, 100% { animation-timing-function: ease-in-out; transform: rotate(0deg); }
+  45%, 55% { animation-timing-function: ease-in-out; transform: rotate(28deg); }
+}
+@keyframes bdx-squat-arm {
+  0%, 100% { animation-timing-function: ease-in-out; transform: rotate(0deg); }
+  45%, 55% { animation-timing-function: ease-in-out; transform: rotate(118deg); }
+}
+@keyframes bdx-squat-fore {
+  0%, 100% { animation-timing-function: ease-in-out; transform: rotate(0deg); }
+  45%, 55% { animation-timing-function: ease-in-out; transform: rotate(-5deg); }
+}
+@keyframes bdx-squat-thigh {
+  0%, 100% { animation-timing-function: ease-in-out; transform: rotate(0deg); }
+  45%, 55% { animation-timing-function: ease-in-out; transform: rotate(62deg); }
+}
+@keyframes bdx-squat-shin {
+  0%, 100% { animation-timing-function: ease-in-out; transform: rotate(0deg); }
+  45%, 55% { animation-timing-function: ease-in-out; transform: rotate(-75deg); }
+}
+
+@keyframes bdx-jump-figure {
+  0%, 100% { animation-timing-function: ease-in-out; transform: translate(0, 0); }
+  22% { animation-timing-function: ease-in; transform: translate(6px, 13px); }
+  40% { animation-timing-function: ease-out; transform: translate(0, -24px); }
+  55% { animation-timing-function: ease-in; transform: translate(0, -34px); }
+  72% { animation-timing-function: ease-in-out; transform: translate(4px, 10px); }
+}
+@keyframes bdx-jump-torso {
+  0%, 100% { animation-timing-function: ease-in-out; transform: rotate(0deg); }
+  22% { animation-timing-function: ease-in; transform: rotate(-25deg); }
+  40% { animation-timing-function: ease-out; transform: rotate(-5deg); }
+  55% { animation-timing-function: ease-in; transform: rotate(-10deg); }
+  72% { animation-timing-function: ease-in-out; transform: rotate(-20deg); }
+}
+@keyframes bdx-jump-head {
+  0%, 100% { animation-timing-function: ease-in-out; transform: rotate(0deg); }
+  22% { animation-timing-function: ease-in; transform: rotate(20deg); }
+  40% { animation-timing-function: ease-out; transform: rotate(5deg); }
+  55% { animation-timing-function: ease-in; transform: rotate(8deg); }
+  72% { animation-timing-function: ease-in-out; transform: rotate(15deg); }
+}
+@keyframes bdx-jump-arm {
+  0%, 100% { animation-timing-function: ease-in-out; transform: rotate(0deg); }
+  22% { animation-timing-function: ease-in; transform: rotate(-40deg); }
+  40% { animation-timing-function: ease-out; transform: rotate(70deg); }
+  55% { animation-timing-function: ease-in; transform: rotate(60deg); }
+  72% { animation-timing-function: ease-in-out; transform: rotate(30deg); }
+}
+@keyframes bdx-jump-fore {
+  0%, 100% { animation-timing-function: ease-in-out; transform: rotate(0deg); }
+  40% { animation-timing-function: ease-out; transform: rotate(-10deg); }
+  55% { animation-timing-function: ease-in; transform: rotate(-15deg); }
+  72% { animation-timing-function: ease-in-out; transform: rotate(-5deg); }
+}
+@keyframes bdx-jump-thigh {
+  0%, 100% { animation-timing-function: ease-in-out; transform: rotate(0deg); }
+  22% { animation-timing-function: ease-in; transform: rotate(50deg); }
+  40% { animation-timing-function: ease-out; transform: rotate(8deg); }
+  55% { animation-timing-function: ease-in; transform: rotate(25deg); }
+  72% { animation-timing-function: ease-in-out; transform: rotate(45deg); }
+}
+@keyframes bdx-jump-shin {
+  0%, 100% { animation-timing-function: ease-in-out; transform: rotate(0deg); }
+  22% { animation-timing-function: ease-in; transform: rotate(-60deg); }
+  40% { animation-timing-function: ease-out; transform: rotate(-10deg); }
+  55% { animation-timing-function: ease-in; transform: rotate(25deg); }
+  72% { animation-timing-function: ease-in-out; transform: rotate(-55deg); }
+}
+
+@keyframes bdx-pushup-torso {
+  0%, 100% { animation-timing-function: ease-in-out; transform: rotate(0deg); }
+  45%, 55% { animation-timing-function: ease-in-out; transform: rotate(-10deg); }
+}
+@keyframes bdx-pushup-head {
+  0%, 100% { animation-timing-function: ease-in-out; transform: rotate(90deg); }
+  45%, 55% { animation-timing-function: ease-in-out; transform: rotate(88deg); }
+}
+@keyframes bdx-pushup-arm {
+  0%, 100% { animation-timing-function: ease-in-out; transform: rotate(66deg); }
+  45%, 55% { animation-timing-function: ease-in-out; transform: rotate(88deg); }
+}
+@keyframes bdx-pushup-fore {
+  0%, 100% { animation-timing-function: ease-in-out; transform: rotate(-68deg); }
+  45%, 55% { animation-timing-function: ease-in-out; transform: rotate(-124deg); }
+}
+
+@keyframes bdx-lunge-figure {
+  0%, 100% { animation-timing-function: ease-in-out; transform: translate(0, 0); }
+  15%, 85% { animation-timing-function: ease-in-out; transform: translate(0, 4px); }
+  40%, 55% { animation-timing-function: ease-in-out; transform: translate(0, 20px); }
+}
+@keyframes bdx-lunge-torso {
+  0%, 100% { animation-timing-function: ease-in-out; transform: rotate(0deg); }
+  15%, 85% { animation-timing-function: ease-in-out; transform: rotate(-5deg); }
+  40%, 55% { animation-timing-function: ease-in-out; transform: rotate(-12deg); }
+}
+@keyframes bdx-lunge-head {
+  0%, 100% { animation-timing-function: ease-in-out; transform: rotate(0deg); }
+  15%, 85% { animation-timing-function: ease-in-out; transform: rotate(3deg); }
+  40%, 55% { animation-timing-function: ease-in-out; transform: rotate(10deg); }
+}
+@keyframes bdx-lunge-armF {
+  0%, 100% { animation-timing-function: ease-in-out; transform: rotate(0deg); }
+  15%, 85% { animation-timing-function: ease-in-out; transform: rotate(12deg); }
+  40%, 55% { animation-timing-function: ease-in-out; transform: rotate(20deg); }
+}
+@keyframes bdx-lunge-armB {
+  0%, 100% { animation-timing-function: ease-in-out; transform: rotate(0deg); }
+  15%, 85% { animation-timing-function: ease-in-out; transform: rotate(-12deg); }
+  40%, 55% { animation-timing-function: ease-in-out; transform: rotate(20deg); }
+}
+@keyframes bdx-lunge-fore {
+  0%, 100% { animation-timing-function: ease-in-out; transform: rotate(0deg); }
+  40%, 55% { animation-timing-function: ease-in-out; transform: rotate(-15deg); }
+}
+@keyframes bdx-lunge-thighF {
+  0%, 100% { animation-timing-function: ease-in-out; transform: rotate(0deg); }
+  15%, 85% { animation-timing-function: ease-in-out; transform: rotate(30deg); }
+  40%, 55% { animation-timing-function: ease-in-out; transform: rotate(65deg); }
+}
+@keyframes bdx-lunge-shinF {
+  0%, 100% { animation-timing-function: ease-in-out; transform: rotate(0deg); }
+  15%, 85% { animation-timing-function: ease-in-out; transform: rotate(0deg); }
+  40%, 55% { animation-timing-function: ease-in-out; transform: rotate(-65deg); }
+}
+@keyframes bdx-lunge-thighB {
+  0%, 100% { animation-timing-function: ease-in-out; transform: rotate(0deg); }
+  15%, 85% { animation-timing-function: ease-in-out; transform: rotate(-10deg); }
+  40%, 55% { animation-timing-function: ease-in-out; transform: rotate(-40deg); }
+}
+@keyframes bdx-lunge-shinB {
+  0%, 100% { animation-timing-function: ease-in-out; transform: rotate(0deg); }
+  15%, 85% { animation-timing-function: ease-in-out; transform: rotate(10deg); }
+  40%, 55% { animation-timing-function: ease-in-out; transform: rotate(-15deg); }
+}
+
+@keyframes bdx-bridge-bob {
+  0%, 100% { animation-timing-function: ease-in-out; transform: translate(0, 0); }
+  40%, 55% { animation-timing-function: ease-in-out; transform: translate(-12px, 0); }
+}
+@keyframes bdx-bridge-torso {
+  0%, 100% { animation-timing-function: ease-in-out; transform: rotate(0deg); }
+  40%, 55% { animation-timing-function: ease-in-out; transform: rotate(-8deg); }
+}
+@keyframes bdx-bridge-head {
+  0%, 100% { animation-timing-function: ease-in-out; transform: rotate(0deg); }
+  40%, 55% { animation-timing-function: ease-in-out; transform: rotate(8deg); }
+}
+@keyframes bdx-bridge-thigh {
+  0%, 100% { animation-timing-function: ease-in-out; transform: rotate(24deg); }
+  40%, 55% { animation-timing-function: ease-in-out; transform: rotate(28deg); }
+}
+@keyframes bdx-bridge-shin {
+  0%, 100% { animation-timing-function: ease-in-out; transform: rotate(-90deg); }
+  40%, 55% { animation-timing-function: ease-in-out; transform: rotate(-116deg); }
+}
+
+@keyframes bdx-situp-torso {
+  0%, 100% { animation-timing-function: ease-in-out; transform: rotate(0deg); }
+  45%, 55% { animation-timing-function: ease-in-out; transform: rotate(-88deg); }
+}
+@keyframes bdx-situp-head {
+  0%, 100% { animation-timing-function: ease-in-out; transform: rotate(0deg); }
+  45%, 55% { animation-timing-function: ease-in-out; transform: rotate(10deg); }
+}
+
+@keyframes bdx-jack-hop {
+  0%, 100% { animation-timing-function: ease-in-out; transform: translate(0, 0); }
+  25% { animation-timing-function: ease-in; transform: translate(0, 5px); }
+  50% { animation-timing-function: ease-out; transform: translate(0, -10px); }
+  75% { animation-timing-function: ease-in-out; transform: translate(0, 4px); }
+}
+@keyframes bdx-jack-armL {
+  0%, 100% { animation-timing-function: ease-in-out; transform: rotate(5deg); }
+  50% { animation-timing-function: ease-in-out; transform: rotate(150deg); }
+}
+@keyframes bdx-jack-armR {
+  0%, 100% { animation-timing-function: ease-in-out; transform: rotate(-5deg); }
+  50% { animation-timing-function: ease-in-out; transform: rotate(-150deg); }
+}
+@keyframes bdx-jack-legL {
+  0%, 100% { animation-timing-function: ease-in-out; transform: rotate(0deg); }
+  50% { animation-timing-function: ease-in-out; transform: rotate(26deg); }
+}
+@keyframes bdx-jack-legR {
+  0%, 100% { animation-timing-function: ease-in-out; transform: rotate(0deg); }
+  50% { animation-timing-function: ease-in-out; transform: rotate(-26deg); }
+}
+
+@keyframes bdx-knee-bob {
+  0%, 50%, 100% { animation-timing-function: ease-in-out; transform: translate(0, 0); }
+  25%, 75% { animation-timing-function: ease-in-out; transform: translate(0, -3px); }
+}
+@keyframes bdx-knee-thighF {
+  0%, 100% { animation-timing-function: ease-in-out; transform: rotate(70deg); }
+  50% { animation-timing-function: ease-in-out; transform: rotate(-8deg); }
+}
+@keyframes bdx-knee-shinF {
+  0%, 100% { animation-timing-function: ease-in-out; transform: rotate(-20deg); }
+  50% { animation-timing-function: ease-in-out; transform: rotate(8deg); }
+}
+@keyframes bdx-knee-thighB {
+  0%, 100% { animation-timing-function: ease-in-out; transform: rotate(-8deg); }
+  50% { animation-timing-function: ease-in-out; transform: rotate(70deg); }
+}
+@keyframes bdx-knee-shinB {
+  0%, 100% { animation-timing-function: ease-in-out; transform: rotate(8deg); }
+  50% { animation-timing-function: ease-in-out; transform: rotate(-20deg); }
+}
+@keyframes bdx-knee-armF {
+  0%, 100% { animation-timing-function: ease-in-out; transform: rotate(-35deg); }
+  50% { animation-timing-function: ease-in-out; transform: rotate(30deg); }
+}
+@keyframes bdx-knee-armB {
+  0%, 100% { animation-timing-function: ease-in-out; transform: rotate(30deg); }
+  50% { animation-timing-function: ease-in-out; transform: rotate(-35deg); }
+}
+
+@keyframes bdx-climb-thighF {
+  0%, 100% { animation-timing-function: ease-in-out; transform: rotate(95deg); }
+  50% { animation-timing-function: ease-in-out; transform: rotate(0deg); }
+}
+@keyframes bdx-climb-shinF {
+  0%, 100% { animation-timing-function: ease-in-out; transform: rotate(75deg); }
+  50% { animation-timing-function: ease-in-out; transform: rotate(0deg); }
+}
+@keyframes bdx-climb-thighB {
+  0%, 100% { animation-timing-function: ease-in-out; transform: rotate(0deg); }
+  50% { animation-timing-function: ease-in-out; transform: rotate(95deg); }
+}
+@keyframes bdx-climb-shinB {
+  0%, 100% { animation-timing-function: ease-in-out; transform: rotate(0deg); }
+  50% { animation-timing-function: ease-in-out; transform: rotate(75deg); }
+}
+
+@keyframes bdx-plank-head {
+  0%, 100% { animation-timing-function: ease-in-out; transform: rotate(88deg); }
+  50% { animation-timing-function: ease-in-out; transform: rotate(92deg); }
+}
+@keyframes bdx-plank-bob {
+  0%, 100% { animation-timing-function: ease-in-out; transform: translate(0, 0); }
+  50% { animation-timing-function: ease-in-out; transform: translate(0, 1.5px); }
+}
+
+@keyframes bdx-wall-bob {
+  0%, 100% { animation-timing-function: ease-in-out; transform: translate(0, 0); }
+  50% { animation-timing-function: ease-in-out; transform: translate(0, -2px); }
+}
+
+@keyframes bdx-burpee-figure {
+  0%, 100% { animation-timing-function: ease-in-out; transform: translate(0, 0) rotate(0deg); }
+  12% { animation-timing-function: ease-in; transform: translate(0, 13px) rotate(0deg); }
+  28% { animation-timing-function: ease-in-out; transform: translate(0, 24.5px) rotate(-60deg); }
+  38% { animation-timing-function: ease-in-out; transform: translate(0, 24.5px) rotate(-60deg); }
+  46% { animation-timing-function: ease-in; transform: translate(0, 24.5px) rotate(-60deg); }
+  58% { animation-timing-function: ease-in-out; transform: translate(0, 13px) rotate(0deg); }
+  70% { animation-timing-function: ease-in; transform: translate(0, -30px) rotate(0deg); }
+  82% { animation-timing-function: ease-in-out; transform: translate(0, 2px) rotate(0deg); }
+}
+@keyframes bdx-burpee-torso {
+  0%, 100% { animation-timing-function: ease-in-out; transform: rotate(0deg); }
+  12% { animation-timing-function: ease-in; transform: rotate(-75deg); }
+  28% { animation-timing-function: ease-in-out; transform: rotate(0deg); }
+  38% { animation-timing-function: ease-in-out; transform: rotate(-10deg); }
+  46% { animation-timing-function: ease-in; transform: rotate(0deg); }
+  58% { animation-timing-function: ease-in-out; transform: rotate(-75deg); }
+  70% { animation-timing-function: ease-in; transform: rotate(5deg); }
+  82% { animation-timing-function: ease-in-out; transform: rotate(-8deg); }
+}
+@keyframes bdx-burpee-head {
+  0%, 100% { animation-timing-function: ease-in-out; transform: rotate(0deg); }
+  12% { animation-timing-function: ease-in; transform: rotate(-40deg); }
+  28% { animation-timing-function: ease-in-out; transform: rotate(90deg); }
+  46% { animation-timing-function: ease-in; transform: rotate(90deg); }
+  58% { animation-timing-function: ease-in-out; transform: rotate(-40deg); }
+  70% { animation-timing-function: ease-in; transform: rotate(0deg); }
+  82% { animation-timing-function: ease-in-out; transform: rotate(-5deg); }
+}
+@keyframes bdx-burpee-arm {
+  0%, 100% { animation-timing-function: ease-in-out; transform: rotate(0deg); }
+  12% { animation-timing-function: ease-in; transform: rotate(82deg); }
+  28% { animation-timing-function: ease-in-out; transform: rotate(66deg); }
+  38% { animation-timing-function: ease-in-out; transform: rotate(88deg); }
+  46% { animation-timing-function: ease-in; transform: rotate(66deg); }
+  58% { animation-timing-function: ease-in-out; transform: rotate(82deg); }
+  70% { animation-timing-function: ease-in; transform: rotate(-165deg); }
+  82% { animation-timing-function: ease-in-out; transform: rotate(25deg); }
+}
+@keyframes bdx-burpee-fore {
+  0%, 100% { animation-timing-function: ease-in-out; transform: rotate(0deg); }
+  12% { animation-timing-function: ease-in; transform: rotate(-80deg); }
+  28% { animation-timing-function: ease-in-out; transform: rotate(-68deg); }
+  38% { animation-timing-function: ease-in-out; transform: rotate(-124deg); }
+  46% { animation-timing-function: ease-in; transform: rotate(-68deg); }
+  58% { animation-timing-function: ease-in-out; transform: rotate(-80deg); }
+  70% { animation-timing-function: ease-in; transform: rotate(-10deg); }
+  82% { animation-timing-function: ease-in-out; transform: rotate(0deg); }
+}
+@keyframes bdx-burpee-thigh {
+  0%, 100% { animation-timing-function: ease-in-out; transform: rotate(0deg); }
+  12% { animation-timing-function: ease-in; transform: rotate(50deg); }
+  28% { animation-timing-function: ease-in-out; transform: rotate(0deg); }
+  46% { animation-timing-function: ease-in; transform: rotate(0deg); }
+  58% { animation-timing-function: ease-in-out; transform: rotate(50deg); }
+  70% { animation-timing-function: ease-in; transform: rotate(0deg); }
+  82% { animation-timing-function: ease-in-out; transform: rotate(20deg); }
+}
+@keyframes bdx-burpee-shin {
+  0%, 100% { animation-timing-function: ease-in-out; transform: rotate(0deg); }
+  12% { animation-timing-function: ease-in; transform: rotate(-60deg); }
+  28% { animation-timing-function: ease-in-out; transform: rotate(0deg); }
+  46% { animation-timing-function: ease-in; transform: rotate(0deg); }
+  58% { animation-timing-function: ease-in-out; transform: rotate(-60deg); }
+  70% { animation-timing-function: ease-in; transform: rotate(-10deg); }
+  82% { animation-timing-function: ease-in-out; transform: rotate(-25deg); }
 }
 
 @layer base {
