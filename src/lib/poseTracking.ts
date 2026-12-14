@@ -85,6 +85,11 @@ interface RepConfig {
   downThreshold: number
   /** Angle (deg) marking the completed/top position of the rep. */
   upThreshold: number
+  /**
+   * Optional relaxed landmark-visibility floor for exercises whose joints get
+   * cropped at close range or occluded (defaults to VISIBILITY_MIN).
+   */
+  minVisibility?: number
   minRepIntervalMs: number
   cues: { atDown: string; atUp: string }
 }
@@ -137,8 +142,15 @@ const REP_CONFIGS: Record<string, RepConfig> = {
       [LEFT_HIP, LEFT_KNEE, LEFT_ANKLE],
       [RIGHT_HIP, RIGHT_KNEE, RIGHT_ANKLE],
     ],
-    downThreshold: 110,
-    upThreshold: 160,
+    // Lenient, close-range friendly. The front knee only needs to bend to
+    // 125° (was 110°, a deep parallel-thigh lunge) for the rep to arm, so a
+    // shallow lunge registers; a soft stand-up past 150° (was 160°, locked
+    // out) completes it. The relaxed visibility floor (0.35 vs the standard
+    // 0.5) lets reps count in a small room where the ankle crops out of frame
+    // and the far leg is hidden behind the near one.
+    downThreshold: 125,
+    upThreshold: 150,
+    minVisibility: 0.35,
     minRepIntervalMs: 700,
     cues: { atDown: 'Now rise back up', atUp: 'Step down into the lunge' },
   },
@@ -315,13 +327,14 @@ function measureSide(
   points: PosePoint[],
   side: [number, number, number],
   aspect: number,
+  minVisibility: number = VISIBILITY_MIN,
 ): number | null {
   const [a, b, c] = side
   const pa = points[a]
   const pb = points[b]
   const pc = points[c]
   if (!pa || !pb || !pc) return null
-  if (pa.visibility < VISIBILITY_MIN || pb.visibility < VISIBILITY_MIN || pc.visibility < VISIBILITY_MIN) {
+  if (pa.visibility < minVisibility || pb.visibility < minVisibility || pc.visibility < minVisibility) {
     return null
   }
   return angleAt(pa.x * aspect, pa.y, pb.x * aspect, pb.y, pc.x * aspect, pc.y)
@@ -513,7 +526,7 @@ function updateReps(
 
   const measurements =
     config.measure === 'joint'
-      ? (config.sides ?? []).map((side) => measureSide(points, side, aspect))
+      ? (config.sides ?? []).map((side) => measureSide(points, side, aspect, config.minVisibility))
       : config.measure === 'armsUp'
         ? [measureArmsUp(points)]
         : [measureTorsoUpright(points, aspect)]
