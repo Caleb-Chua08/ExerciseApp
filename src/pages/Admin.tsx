@@ -25,7 +25,7 @@ import {
   parseProgressSnapshot,
   type ProgressSnapshot,
 } from '../lib/snapshot'
-import { fetchRemoteSnapshot, isSyncConfigured, type RemoteSnapshot } from '../lib/sync'
+import { fetchRemoteSnapshots, isSyncConfigured, type RemoteSnapshot } from '../lib/sync'
 
 /** Exercises tracked in seconds (holds) rather than reps — from program.json. */
 const timedExercises = new Set(programData.timedExercises as string[])
@@ -55,10 +55,11 @@ export default function Admin() {
   const [error, setError] = useState<string | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
-  // Live sync: poll the share-code row so her latest upload shows up without
-  // anyone touching anything. A manually loaded file takes precedence until
-  // cleared, so old exports can still be inspected while sync is running.
-  const [remote, setRemote] = useState<RemoteSnapshot | null>(null)
+  // Live sync: poll every person's row so their latest uploads show up
+  // without anyone touching anything. A manually loaded file takes precedence
+  // until cleared, so old exports can still be inspected while sync runs.
+  const [people, setPeople] = useState<RemoteSnapshot[]>([])
+  const [selectedPerson, setSelectedPerson] = useState<string | null>(null)
   const [syncError, setSyncError] = useState<string | null>(null)
   const [fetchedAt, setFetchedAt] = useState<number | null>(null)
   const [refreshing, setRefreshing] = useState(false)
@@ -67,8 +68,8 @@ export default function Admin() {
     if (!syncOn) return
     setRefreshing(true)
     try {
-      const result = await fetchRemoteSnapshot()
-      setRemote(result)
+      const result = await fetchRemoteSnapshots()
+      setPeople(result)
       setSyncError(null)
       setFetchedAt(Date.now())
     } catch (err) {
@@ -106,7 +107,8 @@ export default function Admin() {
   }
 
   const loadFile = () => fileInputRef.current?.click()
-  const shown: SnapshotData | null = fileSnapshot ?? remote
+  const selected = people.find((p) => p.name === selectedPerson) ?? people[0] ?? null
+  const shown: SnapshotData | null = fileSnapshot ?? selected
 
   return (
     <section className="mx-auto max-w-4xl">
@@ -129,6 +131,27 @@ export default function Admin() {
           e.target.value = ''
         }}
       />
+
+      {/* One tab per person sharing the device pair — names come from the
+          first-run prompt on each device. */}
+      {!fileSnapshot && people.length > 0 && (
+        <div className="animate-rise-in mt-4 flex flex-wrap gap-2 [animation-delay:50ms]">
+          {people.map((person) => (
+            <button
+              key={person.name}
+              type="button"
+              onClick={() => setSelectedPerson(person.name)}
+              className={`rounded-lg border px-3.5 py-1.5 text-sm font-medium transition-colors duration-150 ${
+                selected?.name === person.name
+                  ? 'border-accent bg-accent-soft text-accent'
+                  : 'border-line text-ink-soft hover:bg-canvas hover:text-ink'
+              }`}
+            >
+              {person.name}
+            </button>
+          ))}
+        </div>
+      )}
 
       {shown ? (
         <>
@@ -170,8 +193,8 @@ export default function Admin() {
           </span>
           <h2 className="mt-4 text-lg font-bold text-ink">Live sync is on</h2>
           <p className="mt-2 max-w-md text-sm text-ink-soft">
-            Waiting for her first upload. Her progress appears here automatically within 30 seconds
-            of her next workout — nothing needed from her.
+            Waiting for the first upload. Each person's progress appears here automatically within
+            30 seconds of their next workout — nothing needed from them.
           </p>
           <Button className="mt-6" onClick={() => void refresh()} disabled={refreshing}>
             <RefreshCw className={`h-5 w-5 ${refreshing ? 'animate-spin' : ''}`} aria-hidden />
@@ -332,7 +355,9 @@ function SnapshotView({ data, actions }: SnapshotViewProps) {
             <FileJson className="h-5 w-5" aria-hidden />
           </span>
           <div>
-            <p className="text-sm font-semibold text-ink">Last update {exportedLabel}</p>
+            <p className="text-sm font-semibold text-ink">
+              {progress.name ? `${progress.name} — ` : ''}Last update {exportedLabel}
+            </p>
             <p className="text-xs text-ink-faint">
               Program started {formatDateShort(progress.startDate)} ·{' '}
               {exportedDaysAgo === 0

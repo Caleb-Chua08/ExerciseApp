@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Check, Coins, Download, RotateCcw } from 'lucide-react'
+import { Check, Coins, Download, RotateCcw, UserRound } from 'lucide-react'
 import Button from '../components/Button'
 import RewardCard from '../components/RewardCard'
 import { useProgress } from '../lib/progress'
@@ -7,18 +7,19 @@ import { downloadProgressSnapshot } from '../lib/snapshot'
 import { isSyncConfigured } from '../lib/sync'
 
 // Coin economy: 1 coin per rep (and per hold-second), so a completed session
-// banks roughly 200–300 coins. Prices ladder from daily affection coupons to
-// big-ticket dates and cash — tweak freely, nothing else depends on them.
+// banks roughly 200–300 coins. Prices are set high on purpose — each reward
+// takes several sessions of consistent training to unlock. Tweak freely,
+// nothing else depends on them.
 const REWARDS = [
-  { id: 'hug-claim', emoji: '🤗', name: 'Hug claim', price: 15 },
-  { id: 'kiss-claim', emoji: '💋', name: 'Kiss claim', price: 25 },
-  { id: 'cuddle-session', emoji: '🫂', name: 'Cuddle session', price: 40 },
-  { id: 'bubble-tea', emoji: '🧋', name: 'Bubble tea run', price: 50 },
-  { id: 'matcha-drink', emoji: '🍵', name: 'Matcha drink', price: 60 },
-  { id: 'shoulder-massage', emoji: '💆‍♀️', name: 'Shoulder massage', price: 90 },
-  { id: 'dessert-date', emoji: '🍰', name: 'Dessert date', price: 130 },
-  { id: 'dinner-on-me', emoji: '🍽️', name: 'Dinner — anywhere', price: 400 },
-  { id: 'rm-100', emoji: '💵', name: 'RM 100 cash', price: 1000 },
+  { id: 'hug-claim', emoji: '🤗', name: 'Hug claim', price: 450 },
+  { id: 'kiss-claim', emoji: '💋', name: 'Kiss claim', price: 750 },
+  { id: 'cuddle-session', emoji: '🫂', name: 'Cuddle session', price: 1200 },
+  { id: 'bubble-tea', emoji: '🧋', name: 'Bubble tea run', price: 1500 },
+  { id: 'matcha-drink', emoji: '🍵', name: 'Matcha drink', price: 1800 },
+  { id: 'shoulder-massage', emoji: '💆‍♀️', name: 'Shoulder massage', price: 2700 },
+  { id: 'dessert-date', emoji: '🍰', name: 'Dessert date', price: 3900 },
+  { id: 'dinner-on-me', emoji: '🍽️', name: 'Dinner — anywhere', price: 12000 },
+  { id: 'rm-100', emoji: '💵', name: 'RM 100 cash', price: 30000 },
 ] as const
 
 // Staggered entrance delays; cycled with modulo for cards past the list length.
@@ -32,21 +33,32 @@ const CARD_DELAYS = [
 ] as const
 
 export default function Shop() {
-  const { progress, resetProgress } = useProgress()
+  const { progress, setPersonName, resetProgress } = useProgress()
   const [confirmingReset, setConfirmingReset] = useState(false)
+  const [confirmingSwitch, setConfirmingSwitch] = useState(false)
 
-  // The confirm step is transient — it reverts if not completed quickly.
+  // The confirm steps are transient — they revert if not completed quickly.
   useEffect(() => {
-    if (!confirmingReset) return
-    const timer = window.setTimeout(() => setConfirmingReset(false), 5000)
+    if (!confirmingReset && !confirmingSwitch) return
+    const timer = window.setTimeout(() => {
+      setConfirmingReset(false)
+      setConfirmingSwitch(false)
+    }, 5000)
     return () => window.clearTimeout(timer)
-  }, [confirmingReset])
+  }, [confirmingReset, confirmingSwitch])
 
   const handleExport = () => downloadProgressSnapshot(progress)
 
   const handleReset = () => {
     resetProgress()
     setConfirmingReset(false)
+  }
+
+  const handleSwitch = () => {
+    // Fresh progress for whoever comes next, then the name gate asks who.
+    resetProgress()
+    setPersonName('')
+    setConfirmingSwitch(false)
   }
 
   return (
@@ -98,6 +110,20 @@ export default function Shop() {
         )}
         <p className="text-xs text-ink-faint">
           Clears coins, streaks and workout history. This cannot be undone.
+        </p>
+        {confirmingSwitch ? (
+          <Button variant="secondary" size="sm" onClick={handleSwitch}>
+            <Check className="h-4 w-4" aria-hidden />
+            Tap again — progress resets and the next person enters their name
+          </Button>
+        ) : (
+          <Button variant="ghost" size="sm" onClick={() => setConfirmingSwitch(true)}>
+            <UserRound className="h-4 w-4" aria-hidden />
+            Switch person ({progress.name})
+          </Button>
+        )}
+        <p className="text-xs text-ink-faint">
+          For sharing this device — starts a fresh progress for the next person.
         </p>
       </div>
     </section>

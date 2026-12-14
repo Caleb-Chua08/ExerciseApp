@@ -41,7 +41,7 @@ export default function Dashboard() {
           <div className="flex h-36 w-36 shrink-0 items-center justify-center rounded-full bg-accent-soft ring-1 ring-line">
             <BearMascot />
           </div>
-          <Greeting overline={todayLabel} title="Ready to move?" subtitle={subtitle} />
+          <Greeting overline={todayLabel} title={`Ready to move, ${progress.name}?`} subtitle={subtitle} />
         </div>
       </div>
 

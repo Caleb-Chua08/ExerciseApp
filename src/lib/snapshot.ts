@@ -106,7 +106,13 @@ export function normalizeProgress(rawProgress: unknown): Progress {
           : {},
     }
   }
-  return { version: 1, startDate: raw.startDate, coins: raw.coins, workouts }
+  return {
+    version: 1,
+    name: typeof raw.name === 'string' ? raw.name : '',
+    startDate: raw.startDate,
+    coins: raw.coins,
+    workouts,
+  }
 }
 
 /** Last accepted snapshot, surviving reloads of the admin page. */

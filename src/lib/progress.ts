@@ -25,6 +25,8 @@ export interface WorkoutRecord {
 
 export interface Progress {
   version: 1
+  /** Display name of the person this device tracks — asked once on first use. */
+  name: string
   /** ISO date (YYYY-MM-DD) the program started — day 1 of the schedule. */
   startDate: string
   coins: number
@@ -32,8 +34,8 @@ export interface Progress {
   workouts: Record<string, WorkoutRecord>
 }
 
-function createInitialProgress(): Progress {
-  return { version: 1, startDate: toISODate(new Date()), coins: 0, workouts: {} }
+function createInitialProgress(name = ''): Progress {
+  return { version: 1, name, startDate: toISODate(new Date()), coins: 0, workouts: {} }
 }
 
 export function loadProgress(): Progress {
@@ -45,12 +47,12 @@ export function loadProgress(): Progress {
     if (parsed.version !== 1 || typeof parsed.startDate !== 'string') {
       return createInitialProgress()
     }
-    // Legacy records predate the kcal/counts fields — default them.
+    // Legacy records predate the kcal/counts/name fields — default them.
     const workouts: Record<string, WorkoutRecord> = {}
     for (const [iso, rec] of Object.entries(parsed.workouts ?? {})) {
       workouts[iso] = { ...rec, kcal: rec.kcal ?? 0, counts: rec.counts ?? {} }
     }
-    return { ...parsed, workouts }
+    return { ...parsed, name: typeof parsed.name === 'string' ? parsed.name : '', workouts }
   } catch {
     return createInitialProgress()
   }
@@ -104,14 +106,32 @@ export function useProgress() {
     [update],
   )
 
-  /** Erases everything — workouts, coins, streak and start date — and saves. */
+  /**
+   * Sets who this device tracks. Called once from the first-run name gate
+   * (or when switching person); the name scopes this device's sync row so
+   * the admin page can tell people apart.
+   */
+  const setPersonName = useCallback(
+    (name: string) => {
+      update((p) => ({ ...p, name }))
+    },
+    [update],
+  )
+
+  /**
+   * Erases workouts, coins and start date — keeping the person's name, since
+   * resetting progress should not make the device forget who it tracks.
+   */
   const resetProgress = useCallback(() => {
-    const fresh = createInitialProgress()
-    setProgress(fresh)
-    saveProgress(fresh)
+    setProgress((prev) => {
+      const fresh = createInitialProgress(prev.name)
+      saveProgress(fresh)
+      queueRemoteSync(fresh)
+      return fresh
+    })
   }, [])
 
-  return { progress, recordWorkout, resetProgress }
+  return { progress, recordWorkout, setPersonName, resetProgress }
 }
 
 /** Total estimated kcal recorded within the calendar month of `today`. */
