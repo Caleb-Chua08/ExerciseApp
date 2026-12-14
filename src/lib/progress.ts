@@ -160,7 +160,15 @@ export function useProgress() {
       if (!local.name) return
       try {
         const remote = await fetchRemoteProgress(local.name)
-        if (!remote) return
+        if (!remote) {
+          // Self-heal: this person has no row on the server — their first
+          // upload was dropped (old debounce bug, app closed too soon) or
+          // they never worked out after naming. Seed the row so the admin
+          // page can see this device within a minute of the app being open.
+          queueRemoteSync(local)
+          flushRemoteSync()
+          return
+        }
         setProgress((prev) => {
           if (!prev.name) return prev
           const merged = mergeProgress(prev, remote)
