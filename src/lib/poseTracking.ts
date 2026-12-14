@@ -59,9 +59,10 @@ interface RepConfig {
   kind: 'reps'
   /**
    * 'joint' tracks a joint angle; 'armsUp' tracks hands-overhead (jumping
-   * jacks); 'torsoUpright' tracks standing vs plank/crouch position (burpees).
+   * jacks); 'torsoUpright' tracks standing vs plank/crouch position (burpees);
+   * 'hipLift' tracks the hips rising above the shoulders (glute bridges).
    */
-  measure: 'joint' | 'armsUp' | 'torsoUpright'
+  measure: 'joint' | 'armsUp' | 'torsoUpright' | 'hipLift'
   /** Landmark triplets (proximal, vertex, distal) — one per body side. */
   sides?: [number, number, number][]
   /**
@@ -156,15 +157,22 @@ const REP_CONFIGS: Record<string, RepConfig> = {
   },
   'Glute bridges': {
     kind: 'reps',
-    measure: 'joint',
+    measure: 'hipLift',
     symmetric: true,
     direction: 'opens',
-    sides: [
-      [LEFT_SHOULDER, LEFT_HIP, LEFT_KNEE],
-      [RIGHT_SHOULDER, RIGHT_HIP, RIGHT_KNEE],
-    ],
-    downThreshold: 120,
-    upThreshold: 155,
+    // Pseudo-angle from hip rise (see measureHipLift): lying or standing with
+    // hips at/below shoulder level reads ≤ ~145°, and a genuine bridge — hips
+    // lifted ~10 cm+ above the shoulders — reads ≥ 160°. The previous
+    // shoulder-hip-knee angle could not work at all: the resting bottom sits
+    // at 128-144° depending on foot placement (so the old 120° threshold
+    // never armed), and a straight bridge top (~172°) is indistinguishable
+    // from standing (~180°), so no threshold pair could both detect the rep
+    // and reject standing up. Measuring the lift itself fixes both. The
+    // relaxed visibility floor (0.35 vs the standard 0.5) keeps reps counting
+    // when the floor-level body crowds the frame edge at close range.
+    downThreshold: 145,
+    upThreshold: 160,
+    minVisibility: 0.35,
     minRepIntervalMs: 700,
     cues: { atDown: 'Now lift your hips', atUp: 'Lower your hips' },
   },
@@ -391,6 +399,41 @@ function midpoint(a: PosePoint, b: PosePoint, aspect: number): { x: number; y: n
 /** 'yes' = in pose, 'no' = visible but not in pose, 'unseen' = can't tell. */
 type PoseCheck = 'yes' | 'no' | 'unseen'
 
+/** Shoulder-hip pairs measured for the glute-bridge hip-rise check. */
+const HIP_LIFT_PAIRS: [number, number][] = [
+  [LEFT_SHOULDER, LEFT_HIP],
+  [RIGHT_SHOULDER, RIGHT_HIP],
+]
+
+/**
+ * Glute-bridge progress as a pseudo angle built from how far the hip sits
+ * ABOVE the shoulder, normalized by torso length — so it is invariant to
+ * camera distance and works from a close, low, side-on device:
+ * lying or standing (hips level with or below the shoulders) → ≤ ~145,
+ * hips lifted into a bridge → ≥ 160.
+ * The shoulder-hip-knee angle used previously could not work: with knees
+ * bent, the resting bottom sits at 128-144° depending on foot placement, and
+ * a straight bridge top is collinear — indistinguishable from standing.
+ */
+function measureHipLift(
+  points: PosePoint[],
+  pair: [number, number],
+  aspect: number,
+  minVisibility: number,
+): number | null {
+  const ps = points[pair[0]]
+  const ph = points[pair[1]]
+  if (!ps || !ph) return null
+  if (ps.visibility < minVisibility || ph.visibility < minVisibility) return null
+  // Torso length is rigid, so dividing by it makes the measure independent
+  // of how far the person is from the camera.
+  const torsoLen = Math.hypot((ph.x - ps.x) * aspect, ph.y - ps.y)
+  if (torsoLen < 1e-6) return null
+  // y is down in image space: hip above shoulder → negative drop.
+  const drop = (ph.y - ps.y) / torsoLen
+  return 120 - drop * 200
+}
+
 /**
  * Plank uses a relaxed visibility floor: viewed from the side at close range,
  * the body crowds the frame edges and the far-side limbs are occluded by the
@@ -529,7 +572,11 @@ function updateReps(
       ? (config.sides ?? []).map((side) => measureSide(points, side, aspect, config.minVisibility))
       : config.measure === 'armsUp'
         ? [measureArmsUp(points)]
-        : [measureTorsoUpright(points, aspect)]
+        : config.measure === 'hipLift'
+          ? HIP_LIFT_PAIRS.map((pair) =>
+              measureHipLift(points, pair, aspect, config.minVisibility ?? VISIBILITY_MIN),
+            )
+          : [measureTorsoUpright(points, aspect)]
 
   if (measurements.every((m) => m === null)) {
     return resetToUnseen(state, nowMs, frame, 'Make sure your whole body is in frame')
