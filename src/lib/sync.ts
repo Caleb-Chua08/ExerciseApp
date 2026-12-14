@@ -8,7 +8,9 @@
  * Each person gets their own row, keyed `<SHARE_CODE>:<name>` — the name is
  * asked once on first use, so two people sharing one share code no longer
  * overwrite each other (the old single-row design showed whichever device
- * had uploaded last, not the person the admin wanted to watch).
+ * had uploaded last, not the person the admin wanted to watch). One person
+ * using several devices (iPhone + iPad) is handled too: every device pulls
+ * the person's row and merges it into local state, see progress.ts.
  *
  * Access model: the anon key is public (it ships in the client bundle), so
  * the table policies are permissive by design — this is a personal app
@@ -103,6 +105,30 @@ export async function fetchRemoteSnapshots(): Promise<RemoteSnapshot[]> {
     }
   }
   return [...byRow.values()].sort((a, b) => a.name.localeCompare(b.name))
+}
+
+/**
+ * Latest remote progress for one person (their device-independent row), or
+ * null when they have never synced from any device.
+ */
+export async function fetchRemoteProgress(name: string): Promise<Progress | null> {
+  if (!name) return null
+  const query = new URLSearchParams({
+    share_code: `eq.${rowCodeFor(name)}`,
+    select: 'payload,exported_at',
+    order: 'exported_at.desc',
+    limit: '1',
+  })
+  const response = await fetch(`${SUPABASE_URL}/rest/v1/${SYNC_TABLE}?${query}`, {
+    headers: restHeaders(),
+  })
+  if (!response.ok) {
+    throw new Error(`Sync fetch failed (${response.status}).`)
+  }
+  const rows = (await response.json()) as Array<{ payload: unknown; exported_at: string }>
+  const row = rows[0]
+  if (!row) return null
+  return normalizeProgress(row.payload)
 }
 
 // ---- Debounced upload plumbing used by progress.ts ----

@@ -1,7 +1,7 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { addDays, toISODate } from './dates'
 import { getDaySchedule } from './program'
-import { queueRemoteSync } from './sync'
+import { fetchRemoteProgress, isSyncConfigured, queueRemoteSync } from './sync'
 
 /**
  * Progress persistence for a single user on static hosting: the state is
@@ -62,8 +62,20 @@ function saveProgress(progress: Progress): void {
   window.localStorage.setItem(STORAGE_KEY, JSON.stringify(progress))
 }
 
+/** How often a device checks for the person's progress from their other devices. */
+const MERGE_INTERVAL_MS = 60_000
+
+// Module-level so the many useProgress() call sites share ONE merge loop —
+// whichever mounts first starts it for the lifetime of the page.
+let mergeLoopStarted = false
+
 export function useProgress() {
   const [progress, setProgress] = useState<Progress>(loadProgress)
+  const progressRef = useRef(progress)
+
+  useEffect(() => {
+    progressRef.current = progress
+  }, [progress])
 
   const update = useCallback((mutate: (prev: Progress) => Progress) => {
     setProgress((prev) => {
@@ -131,6 +143,40 @@ export function useProgress() {
     })
   }, [])
 
+  // Multi-device support: a person may work out on an iPhone and an iPad
+  // under the same name. Both devices push to one row, so each device
+  // periodically pulls that row and merges it in — no device overwrites
+  // the other's reps for long, and a fresh device adopts existing progress.
+  useEffect(() => {
+    if (mergeLoopStarted || !isSyncConfigured()) return
+    mergeLoopStarted = true
+
+    const pull = async () => {
+      const local = progressRef.current
+      if (!local.name) return
+      try {
+        const remote = await fetchRemoteProgress(local.name)
+        if (!remote) return
+        setProgress((prev) => {
+          if (!prev.name) return prev
+          const merged = mergeProgress(prev, remote)
+          if (JSON.stringify(merged) === JSON.stringify(prev)) return prev
+          saveProgress(merged)
+          if (JSON.stringify(merged) !== JSON.stringify(remote)) {
+            queueRemoteSync(merged)
+          }
+          return merged
+        })
+      } catch (err) {
+        // Fire-and-forget: local data is intact and the next pull retries.
+        console.warn('[sync] merge failed:', err)
+      }
+    }
+
+    void pull()
+    window.setInterval(() => void pull(), MERGE_INTERVAL_MS)
+  }, [])
+
   return { progress, recordWorkout, setPersonName, resetProgress }
 }
 
@@ -167,3 +213,41 @@ export function computeStreak(progress: Progress, today = new Date()): number {
 
   return streak
 }
+
+/**
+ * Merges two copies of one person's progress — their iPhone and iPad, say.
+ * Per workout day the counts union per-exercise (max per exercise), so reps
+ * logged on either device survive; coins take the higher balance and the
+ * program start date the earlier one. Neither device can lose data.
+ */
+export function mergeProgress(local: Progress, remote: Progress): Progress {
+  const workouts: Record<string, WorkoutRecord> = {}
+  const dates = new Set([...Object.keys(local.workouts), ...Object.keys(remote.workouts)])
+  for (const iso of dates) {
+    const a = local.workouts[iso]
+    const b = remote.workouts[iso]
+    if (!a || !b) {
+      workouts[iso] = (a ?? b)!
+      continue
+    }
+    const counts: Record<string, number> = { ...a.counts }
+    for (const [exercise, n] of Object.entries(b.counts)) {
+      counts[exercise] = Math.max(counts[exercise] ?? 0, n)
+    }
+    workouts[iso] = {
+      reps: Object.values(counts).reduce((sum, n) => sum + n, 0),
+      kcal: Math.max(a.kcal, b.kcal),
+      completed: a.completed || b.completed,
+      completedAt: a.completedAt > b.completedAt ? a.completedAt : b.completedAt,
+      counts,
+    }
+  }
+  return {
+    version: 1,
+    name: local.name || remote.name,
+    startDate: local.startDate < remote.startDate ? local.startDate : remote.startDate,
+    coins: Math.max(local.coins, remote.coins),
+    workouts,
+  }
+}
+
