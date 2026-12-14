@@ -378,16 +378,58 @@ function midpoint(a: PosePoint, b: PosePoint, aspect: number): { x: number; y: n
 /** 'yes' = in pose, 'no' = visible but not in pose, 'unseen' = can't tell. */
 type PoseCheck = 'yes' | 'no' | 'unseen'
 
+/**
+ * Plank uses a relaxed visibility floor: viewed from the side at close range,
+ * the body crowds the frame edges and the far-side limbs are occluded by the
+ * near-side ones, so MediaPipe scores those landmarks well below the normal
+ * VISIBILITY_MIN. Demanding the full 0.5 made the plank impossible to detect
+ * in a small room.
+ */
+const PLANK_VISIBILITY_MIN = 0.3
+
+/** Whichever body side reports higher visibility for this joint pair. */
+function bestOf(points: PosePoint[], a: number, b: number): PosePoint | null {
+  const pa = points[a]
+  const pb = points[b]
+  if (!pa) return pb ?? null
+  if (!pb) return pa
+  return pa.visibility >= pb.visibility ? pa : pb
+}
+
+function scalePoint(p: PosePoint, aspect: number): { x: number; y: number } {
+  return { x: p.x * aspect, y: p.y }
+}
+
 function checkPlank(points: PosePoint[], aspect: number): PoseCheck {
-  const required = [LEFT_SHOULDER, RIGHT_SHOULDER, LEFT_HIP, RIGHT_HIP, LEFT_KNEE, RIGHT_KNEE]
-  if (!required.every((i) => (points[i]?.visibility ?? 0) >= VISIBILITY_MIN)) return 'unseen'
-  const shoulder = midpoint(points[LEFT_SHOULDER], points[RIGHT_SHOULDER], aspect)
-  const hip = midpoint(points[LEFT_HIP], points[RIGHT_HIP], aspect)
-  const knee = midpoint(points[LEFT_KNEE], points[RIGHT_KNEE], aspect)
+  // One visible side is enough: from the side view the far shoulder/hip/knee
+  // is hidden behind the near one and cannot be trusted.
+  const shoulder = bestOf(points, LEFT_SHOULDER, RIGHT_SHOULDER)
+  const hip = bestOf(points, LEFT_HIP, RIGHT_HIP)
+  const knee = bestOf(points, LEFT_KNEE, RIGHT_KNEE)
+  if (!shoulder || !hip) return 'unseen'
+  if (shoulder.visibility < PLANK_VISIBILITY_MIN || hip.visibility < PLANK_VISIBILITY_MIN) {
+    return 'unseen'
+  }
+
+  const s = scalePoint(shoulder, aspect)
+  const h = scalePoint(hip, aspect)
   // 0° means the torso line is horizontal (lying down); 90° means upright.
-  const torsoAngle = (Math.atan2(Math.abs(hip.y - shoulder.y), Math.abs(hip.x - shoulder.x)) * 180) / Math.PI
-  const straightness = angleAt(shoulder.x, shoulder.y, hip.x, hip.y, knee.x, knee.y)
-  return torsoAngle <= 35 && straightness >= 140 ? 'yes' : 'no'
+  // 45° (was 35°) tolerates a phone propped low or slightly tilted, which is
+  // typical in a small room.
+  const torsoAngle = (Math.atan2(Math.abs(h.y - s.y), Math.abs(h.x - s.x)) * 180) / Math.PI
+
+  const k = knee !== null && knee.visibility >= PLANK_VISIBILITY_MIN ? scalePoint(knee, aspect) : null
+  if (k) {
+    // 130° (was 140°) still rules out piked/saggy hips but forgives the
+    // foreshortening of a close, low camera.
+    const straightness = angleAt(s.x, s.y, h.x, h.y, k.x, k.y)
+    return torsoAngle <= 45 && straightness >= 130 ? 'yes' : 'no'
+  }
+
+  // Knees cropped out of frame (small room, close device): trust the torso
+  // alone. From the side, only a near-horizontal torso reads < 40°, so this
+  // stays specific to lying in a plank.
+  return torsoAngle <= 40 ? 'yes' : 'no'
 }
 
 function checkWallSit(points: PosePoint[], aspect: number): PoseCheck {
@@ -616,7 +658,10 @@ function updateTimed(
   const check = config.pose === 'plank' ? checkPlank(points, aspect) : checkWallSit(points, aspect)
   if (check === 'unseen') {
     frame.phase = 'unknown'
-    frame.cue = 'Make sure your whole body is in frame'
+    frame.cue =
+      config.pose === 'plank'
+        ? 'Put the device on the floor at your side — keep shoulders and hips in view'
+        : 'Make sure your whole body is in frame'
     return frame
   }
 
