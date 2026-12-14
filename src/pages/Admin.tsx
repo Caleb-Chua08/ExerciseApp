@@ -161,6 +161,7 @@ export default function Admin() {
               refreshing={refreshing}
               error={syncError}
               hasFileOverride={Boolean(fileSnapshot)}
+              peopleCount={fileSnapshot ? 0 : people.length}
               onRefresh={() => {
                 void refresh()
               }}
@@ -193,9 +194,20 @@ export default function Admin() {
           </span>
           <h2 className="mt-4 text-lg font-bold text-ink">Live sync is on</h2>
           <p className="mt-2 max-w-md text-sm text-ink-soft">
-            Waiting for the first upload. Each person's progress appears here automatically within
-            30 seconds of their next workout — nothing needed from them.
+            Waiting for the first upload — each person appears here as a tab within seconds of
+            naming themselves, or of their next workout.
           </p>
+          <ul className="mt-4 max-w-md list-inside list-disc text-left text-xs text-ink-faint">
+            <li>Both phones must run the latest version — hard-refresh the page to be sure.</li>
+            <li>
+              She entered her name on <span className="font-semibold">her</span> device (Shop →
+              bottom shows "Switch person (name)").
+            </li>
+            <li>
+              Still nothing? Have her open Shop → "Save progress file" and load the JSON here —
+              that always works.
+            </li>
+          </ul>
           <Button className="mt-6" onClick={() => void refresh()} disabled={refreshing}>
             <RefreshCw className={`h-5 w-5 ${refreshing ? 'animate-spin' : ''}`} aria-hidden />
             Refresh now
@@ -245,6 +257,7 @@ interface SyncBarProps {
   refreshing: boolean
   error: string | null
   hasFileOverride: boolean
+  peopleCount: number
   onRefresh: () => void
   onLoadFile: () => void
   onClearFile: () => void
@@ -255,6 +268,7 @@ function SyncBar({
   refreshing,
   error,
   hasFileOverride,
+  peopleCount,
   onRefresh,
   onLoadFile,
   onClearFile,
@@ -270,6 +284,7 @@ function SyncBar({
           <p className="text-sm font-semibold text-ink">Live sync on</p>
           <p className="text-xs text-ink-faint">
             Auto-refreshes every 30 s
+            {peopleCount > 0 ? ` · ${peopleCount} ${peopleCount === 1 ? 'person' : 'people'} synced` : ''}
             {fetchedAt ? ` · last fetched ${formatClock(fetchedAt)}` : ''}
             {hasFileOverride ? ' · showing a loaded file' : ''}
           </p>

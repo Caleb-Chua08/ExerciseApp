@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { addDays, toISODate } from './dates'
 import { getDaySchedule } from './program'
-import { fetchRemoteProgress, isSyncConfigured, queueRemoteSync } from './sync'
+import { fetchRemoteProgress, flushRemoteSync, isSyncConfigured, queueRemoteSync } from './sync'
 
 /**
  * Progress persistence for a single user on static hosting: the state is
@@ -123,12 +123,16 @@ export function useProgress() {
    * (or when switching person); the name scopes this device's sync row so
    * the admin page can tell people apart.
    */
-  const setPersonName = useCallback(
-    (name: string) => {
-      update((p) => ({ ...p, name }))
-    },
-    [update],
-  )
+  const setPersonName = useCallback((name: string) => {
+    // Push the new person's row immediately instead of debounced: the admin
+    // page should see them within seconds of naming, even if they close the
+    // app right after (the debounce would silently drop the only upload).
+    const next = { ...progressRef.current, name }
+    setProgress(next)
+    saveProgress(next)
+    queueRemoteSync(next)
+    flushRemoteSync()
+  }, [])
 
   /**
    * Erases workouts, coins and start date — keeping the person's name, since
@@ -175,6 +179,10 @@ export function useProgress() {
 
     void pull()
     window.setInterval(() => void pull(), MERGE_INTERVAL_MS)
+    // Closing the app must never drop a pending upload: flush on exit. The
+    // listener is never removed because the guarded loop above runs for the
+    // lifetime of the page (the App-level useProgress instance never unmounts).
+    window.addEventListener('pagehide', flushRemoteSync)
   }, [])
 
   return { progress, recordWorkout, setPersonName, resetProgress }

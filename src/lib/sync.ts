@@ -94,7 +94,8 @@ export async function fetchRemoteSnapshots(): Promise<RemoteSnapshot[]> {
   }>
   const byRow = new Map<string, RemoteSnapshot>()
   for (const row of rows) {
-    if (!byRow.has(row.share_code)) {
+    if (byRow.has(row.share_code)) continue
+    try {
       const progress = normalizeProgress(row.payload)
       byRow.set(row.share_code, {
         name: progress.name || row.share_code.slice(SHARE_CODE.length + 1),
@@ -102,6 +103,9 @@ export async function fetchRemoteSnapshots(): Promise<RemoteSnapshot[]> {
           typeof row.exported_at === 'string' ? row.exported_at : new Date(0).toISOString(),
         progress,
       })
+    } catch {
+      // One malformed row (old format, aborted upload) shouldn't hide the
+      // other people — skip it.
     }
   }
   return [...byRow.values()].sort((a, b) => a.name.localeCompare(b.name))
@@ -136,6 +140,31 @@ export async function fetchRemoteProgress(name: string): Promise<Progress | null
 let pending: Progress | null = null
 let timer: number | null = null
 
+/** Runs a push right now, bypassing the debounce. */
+function pushPending(): void {
+  const snapshot = pending
+  pending = null
+  if (!snapshot) return
+  pushProgress(snapshot).catch((err: unknown) => {
+    // Fire-and-forget: localStorage already holds the data and the next
+    // queued save retries. Logged so sync issues are diagnosable in console.
+    console.warn('[sync] upload failed:', err)
+  })
+}
+
+/**
+ * Uploads any pending progress immediately instead of waiting out the
+ * debounce — used when a person is first named, so the admin page sees them
+ * within seconds even if they close the app right after.
+ */
+export function flushRemoteSync(): void {
+  if (timer !== null) {
+    window.clearTimeout(timer)
+    timer = null
+  }
+  pushPending()
+}
+
 /**
  * Schedules an upload at most once per SYNC_DEBOUNCE_MS. recordWorkout fires
  * on every rep, and hammering the REST endpoint per rep would burn the free
@@ -147,13 +176,6 @@ export function queueRemoteSync(progress: Progress): void {
   if (timer !== null) return
   timer = window.setTimeout(() => {
     timer = null
-    const snapshot = pending
-    pending = null
-    if (!snapshot) return
-    pushProgress(snapshot).catch((err: unknown) => {
-      // Fire-and-forget: localStorage already holds the data and the next
-      // queued save retries. Logged so sync issues are diagnosable in console.
-      console.warn('[sync] upload failed:', err)
-    })
+    pushPending()
   }, SYNC_DEBOUNCE_MS)
 }
